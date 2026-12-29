@@ -182,7 +182,7 @@ async function run(){
     };
     const load=async()=>{
       const response=await p.goto(base+'/freekill');assert.equal(response.status(),200);
-      assert(response.headers()['content-security-policy'].includes("media-src 'none'"));
+      assert.match(response.headers()['content-security-policy'],/(?:^|;\s*)media-src blob:(?:;|$)/);
       await p.locator('#app[data-link="online"]').waitFor();await ui('resources').click();await ui('pack-dialog').waitFor();
     };
     const count=async n=>p.waitForFunction(n=>document.querySelectorAll('[data-testid=voice-entry]').length===n,n);

@@ -143,16 +143,16 @@ const guards = ['pike mail face helm','mail face knot blade','bow mail face plum
   'pike mail face plume helm blade','banner mail face knot beard','halberd mail face plume helm','mail face knot blade'];
 const court = ['dress longhair face lady pearls', 'dress longhair face lady veil', 'dress face knot flute',
   'dress longhair face lady book','dress longhair face knot pearls','dress longhair face lady feather'];
-export function cardPicture(card) {
-  return bitmap(packKey('card',card),'pack-card');
+export function cardPicture(card,thumbnail=false) {
+  return bitmap(packKey('card',card),'pack-card',null,thumbnail);
 }
-export function facePicture(general,small=false) {
+export function facePicture(general,small=false,thumbnail=false) {
   const key=packKey('general',general);
   const icon=key.replace(/^general:/,'avatar:');
-  return bitmap(small?icon:key,'war-figure pack-portrait') || bitmap(small?key:icon,'war-figure pack-portrait');
+  return bitmap(small?icon:key,'war-figure pack-portrait',null,thumbnail) || bitmap(small?key:icon,'war-figure pack-portrait',null,thumbnail);
 }
-function portrait(general) {
-  const art=facePicture(general);
+function portrait(general,thumbnail=false) {
+  const art=facePicture(general,false,thumbnail);
   if(art) return art;
   // A partial pack must never downgrade other generals to a single insignia.
   const name = String(general?.name || '');

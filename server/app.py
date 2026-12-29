@@ -18,7 +18,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 from websockets.extensions.permessage_deflate import ServerPerMessageDeflateFactory
 from .assets import serve_asset
-from . import local_art
+from . import local_art, local_voice, local_fonts, private_socket
 from .engine import Engine, BASE, now_us
 from .tables import Tables
 
@@ -269,6 +269,8 @@ class Hub:
         self.rooms,self.tokens,self.members={},{},{}
         self.clients=set()
         self.art=local_art.Library()
+        self.voice=local_voice.Library()
+        self.fonts=local_fonts.Library()
         self.art_last_check=-10.0
         self.art_scanning=False
         self.tables=Tables(send,packet,nickname,seed,pace,light=light)
@@ -279,11 +281,13 @@ class Hub:
         self.origins=["http://"+host for host in self.authorities]
 
     def http(self,ws,request):
+        # Only the FreeKill document may play a browser-created local track.
+        media="blob:" if request.path.split("?",1)[0] in ("/freekill","/index.html") else "'none'"
         def response(code,body=b"",mime="text/plain; charset=utf-8",headers=None):
             h=Headers({"Content-Type":mime,"Content-Length":str(len(body)),"Connection":"close",
                        "Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
                        "Referrer-Policy":"no-referrer","Cross-Origin-Resource-Policy":"same-origin",
-                       "Content-Security-Policy":f"default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self' ws://127.0.0.1:{self.port} ws://localhost:{self.port}; img-src 'self' blob:; media-src 'none'"})
+                       "Content-Security-Policy":f"default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self' ws://127.0.0.1:{self.port} ws://localhost:{self.port}; img-src 'self' blob:; media-src {media}"})
             for k,v in (headers or {}).items():
                 if k in h:
                     del h[k]
@@ -306,6 +310,10 @@ class Hub:
                 del request.headers["Sec-WebSocket-Extensions"]
             return None
         if request.headers.get_all("Upgrade"):return response(403)
+        if path.startswith(local_fonts.PREFIX):
+            return self.fonts.response(path[len(local_fonts.PREFIX):],request,response)
+        if path.startswith(local_voice.PREFIX):
+            return self.voice.response(path[len(local_voice.PREFIX):],request,response)
         if path.startswith(local_art.PREFIX):
             return self.art.response(path[len(local_art.PREFIX):],request,response)
         filename=path.split("?",1)[0]
@@ -413,9 +421,9 @@ class Hub:
                     await seat.room.remove(seat)
 
     async def process_request(self,ws,request):
-        if not request.path.startswith(local_art.PREFIX):
+        if not request.path.startswith((local_art.PREFIX,local_voice.PREFIX,local_fonts.PREFIX)):
             return self.http(ws,request)
-        # Keep image I/O off the event loop and recheck access before rescanning.
+        # Keep file I/O off the event loop. Authorize the image manifest before a rescan.
         initial=await asyncio.to_thread(self.http,ws,request)
         if (request.path!=local_art.PREFIX+"manifest" or initial.status_code!=200 or
                 request.headers.get_all("X-Moonlit-Rescan")!=["1"]):
@@ -425,37 +433,50 @@ class Hub:
         self.art_scanning=True
         try:
             updated=await asyncio.to_thread(local_art.load,self.art.root)
-            if updated.ignored.get("mount"):
+            audio=await asyncio.to_thread(local_voice.load,self.voice.root)
+            fonts=await asyncio.to_thread(local_fonts.load,self.fonts.root)
+            if any(bank.ignored.get("mount") for bank in (updated,audio,fonts)):
                 return ws.respond(HTTPStatus.UNPROCESSABLE_ENTITY,"Invalid or oversized directory")
-            self.art=updated
+            self.art,self.voice,self.fonts=updated,audio,fonts
             return self.http(ws,request)
         finally:
             self.art_last_check=time.monotonic()
             self.art_scanning=False
 
-    def listener(self):
+    def listener(self, *, socket_path=None):
         # RFC 7692 is negotiated, so old clients see the same JSON and can opt out.
         # No shared dictionary between private states or prior sessions.
         wire=ServerPerMessageDeflateFactory(server_no_context_takeover=True,
                 client_no_context_takeover=True,server_max_window_bits=12,
                 client_max_window_bits=12,compress_settings={"level":4,"memLevel":4})
-        return serve(self.connection,HOST,self.port,process_request=self.process_request,origins=self.origins,
+        options=dict(process_request=self.process_request,origins=self.origins,
                      extensions=[wire],subprotocols=[WIRE],
                      select_subprotocol=lambda connection,offered: WIRE if WIRE in offered else None,
-                     compression=None,max_size=4096,max_queue=8,open_timeout=5,close_timeout=2,
+                     compression=None,max_size=4096,max_queue=8,open_timeout=30,close_timeout=2,
                      ping_interval=20,ping_timeout=20,server_header=None)
+        if socket_path is not None:
+            from websockets.asyncio.server import unix_serve
+            return unix_serve(self.connection,socket_path,**options)
+        return serve(self.connection,HOST,self.port,**options)
 
 async def run(args):
     hub=Hub(args.port,args.seed,args.timeout,args.pace,light=args.light)
-    hub.art=local_art.load(args.art_dir)
+    hub.art=local_art.load(args.pack_dir or args.art_dir or local_art.DEFAULT)
+    hub.voice=local_voice.load(args.pack_dir or local_voice.DEFAULT)
+    hub.fonts=local_fonts.load(args.pack_dir or local_fonts.DEFAULT)
+    if hub.fonts.selected:
+        print("可选本机字体",len(hub.fonts.selected),"款",flush=True)
+    if hub.voice.selected or hub.voice.ignored:
+        print("本机短音效",len(hub.voice.selected),"项，需核对",sum(hub.voice.ignored.values()),"项",flush=True)
     if hub.art.selected or hub.art.ignored:
         print("本机图像",len(hub.art.selected),"项，需核对",sum(hub.art.ignored.values()),"项",flush=True)
-    marker=BASE/".local"/f"stop-{args.port}"
+    ssh_only=getattr(args,"ssh_only",False)
+    marker=private_socket.stop_marker(BASE,args.port,ssh_only)
     last=marker.stat().st_mtime_ns if marker.is_file() else None
-    async with hub.listener() as listener:
+    async with private_socket.listening(hub,BASE,ssh_only) as socket_path:
+        if socket_path is not None:
+            print(f"SSH only · local forwarding argument: -L 127.0.0.1:{args.port}:{socket_path}",flush=True)
         print(f"江月 · 桌游会馆 / FreeKill Lua 5.4    http://{HOST}:{args.port}/",flush=True)
-        for sock in listener.sockets:
-            assert sock.getsockname()[0]==HOST
         while True:
             await asyncio.sleep(1)
             if marker.is_file() and marker.stat().st_mtime_ns!=last:break
@@ -466,19 +487,26 @@ async def run(args):
 def main():
     cli=argparse.ArgumentParser(description="江月 · 本机牌局")
     cli.add_argument("--port",type=int,default=8765)
-    cli.add_argument("--art-dir",type=Path,default=local_art.DEFAULT,
-                     help="只读本机授权图片目录，默认 .local/resource_pak")
+    local=cli.add_mutually_exclusive_group()
+    local.add_argument("--art-dir",type=Path,
+                       help="仅替换本机图片目录，短音效仍取自默认目录")
+    local.add_argument("--pack-dir",type=Path,
+                       help="只读本机授权图片、语音和短音效，默认 .local/resource_pak")
     cli.add_argument("--seed",type=int,help="固定开局种子，仅限回归测试")
     cli.add_argument("--pace",type=float,default=1,help="展示等待时间倍率，0 到 2")
     cli.add_argument("--timeout",type=int,default=180,help="每次询问的秒数")
     cli.add_argument("--light",action="store_true",help="小型主机，限制为 1 间新月杀、4 间普通桌游和 12 个连接")
+    cli.add_argument("--ssh-only",action="store_true",help="Linux 私有实例，仅创建进程专属 Unix 套接字，自动启用轻量模式")
     cli.add_argument("--stop",action="store_true",help="请求本项目的指定端口服务平稳退出")
     args=cli.parse_args()
     if not 1024<=args.port<=65535 or not 10<=args.timeout<=1800 or not 0<=args.pace<=2:
         cli.error("请检查端口、出手时间或速度")
     if args.seed is not None and not 0<=args.seed<2**52:cli.error("种子必须为 0 至 2^52-1")
+    if args.ssh_only:
+        if not private_socket.supported():cli.error("--ssh-only 仅支持 Linux，不会改用 TCP。")
+        args.light=True
     if args.stop:
-        marker=BASE/".local"/f"stop-{args.port}"
+        marker=private_socket.stop_marker(BASE,args.port,args.ssh_only)
         marker.parent.mkdir(exist_ok=True)
         marker.touch()
         return
@@ -486,6 +514,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf8")
     try:asyncio.run(run(args))
     except KeyboardInterrupt:pass
+    except ValueError as exc:raise SystemExit(str(exc)) from None
     except OSError as exc:raise SystemExit(f"本机监听失败 ({exc})。可用 --port 改用其他本机端口。") from None
 
 if __name__=="__main__":main()

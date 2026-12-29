@@ -1,10 +1,10 @@
 # Security and private tables
 
-The process binds only to IPv4 loopback. Room codes, manual invite links, display names and browser storage do not establish a verified user identity. Anyone with local access to a seat token or a campaign restore code may be able to resume its capabilities. Keep the profile, local files and forwarded ports private.
+By default the process binds only to IPv4 loopback. On Linux the optional `--ssh-only` mode uses an owner-only Unix socket with no TCP listener. See [private trials](docs/private-trial.md). Room codes, manual invite links, display names and browser storage do not establish a verified user identity. Anyone with local access to a seat token or a campaign restore code may be able to resume its capabilities. Keep the profile, local files and forwarded ports private.
 
 Do not put private hands, archives, machine paths, access tokens, raw traces or live room codes in issues, commits or screenshots. Report a security concern through a private channel agreed with the maintainer. If private reporting is unavailable, request a contact method in an issue without providing sensitive details.
 
-Review contributed Python, Lua and JavaScript before use. The game registry is a list of trusted code, not a sandbox. The local resource panel accepts supported image and non-musical sound files. It never executes imported scripts. See [local safety notes](docs/safety.md) and [server operation](docs/hosting.md).
+Review contributed Python, Lua and JavaScript before use. The game registry is a list of trusted code, not a sandbox. The local resource panel accepts supported images and short sounds. Manually chosen music stays in its browser. File caches on shared devices may retain previously loaded content. Private transfer archives are unencrypted and must stay out of Git, logs and public storage. It never executes imported scripts. See [local safety notes](docs/safety.md) and [server operation](docs/hosting.md).
 
 ## 本机使用
 

@@ -117,6 +117,27 @@ def classify(parts):
         return "layout"
     directory = "/".join(after[:-1])
     name = after[-1].rsplit(".", 1)[0]
+    # User-supplied QSGS UI package. Each slot has a distinct key so native
+    # button states cannot masquerade as per-skill artwork or as voice assets.
+    if "lunarltk-qsgs-ui" in root and after[-1].endswith(".png"):
+        rank = ("resource_pak" not in root, language_rank, False)
+        if directory == "photo/kingdom/icon" and name in {
+                "god", "jin", "qun", "shu", "unknown", "wei", "west", "wild", "wu"}:
+            return ("kingdom:" + name, rank, locale)
+        if (re.fullmatch(r"selfarea/skill/(normal|compulsory|frequent|limited|wake|switch)", directory)
+                and re.fullmatch(r"[12]-(normal|hover|disabled|down|down-hover)", name)):
+            return ("skillbtn:" + after[-2] + "/" + name, rank, locale)
+        if directory == "mark" and name in {"@limit-used", "@limit", "@quest-used", "@quest",
+                                             "@switch-yin", "@switch", "@wake"}:
+            return ("skillmark:" + name[1:], rank, locale)
+    # The player-supplied mobile_effect add-on puts its layers directly under image/.
+    # Accept only the six named static PNG collections, never QML or arbitrary paths.
+    if ("mobile_effect" in root and directory in {"combo", "heal", "mvp", "rampage", "rescue", "violence"}
+            and re.fullmatch(r"[a-z0-9_-]{1,72}\.png", after[-1])):
+        return ("mobilefx:" + directory + "/" + name, ("resource_pak" not in root, language_rank, False), locale)
+    if (directory in {"anim/fire_damage", "anim/thunder_damage"}
+            and re.fullmatch(r"[0-9]{1,2}\.png", after[-1])):
+        return ("anim:" + directory[5:] + "/" + name, ("resource_pak" not in root, language_rank, False), locale)
     key = indexed("image/" + "/".join(after))
     if not key and directory in DIRECT:
         key = DIRECT[directory] + ":" + name

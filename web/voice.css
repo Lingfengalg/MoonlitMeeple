@@ -4,6 +4,13 @@
 .pack-window .pack-voice h4{font:600 16px/1.4 var(--display);margin:0 0 7px;color:#ead5b1}
 .pack-window .v-copy{font-size:13px;color:#bdcdc7;line-height:1.7;margin:10px 0}
 .pack-window .v-copy p{margin:3px 0}
+.pack-window .v-directory{color:#b8e1ca;font-size:13px;line-height:1.6;margin:8px 0 2px}
+.pack-window .v-manual{font-size:14px;padding:5px 0 12px;color:#efd29e}
+.pack-window .v-manual summary{cursor:pointer;line-height:1.6}
+.pack-window [data-testid="voice-remember"]{margin:3px 0 0;accent-color:#aecca6}
+.pack-window [data-testid="voice-enable"][aria-pressed="false"]:enabled{background:linear-gradient(#fae4b6,#ccaa72);color:#102124;font-weight:700}
+.pack-window .v-side>.pack-muted{white-space:normal;line-height:1.5}
+.pack-window .pack-voice>.pack-line{flex-wrap:wrap;gap:5px 12px}
 .pack-window .v-consent,.pack-window .v-level{display:flex;align-items:center;gap:8px;font-size:14px;color:#eedfbd;line-height:1.6}
 .pack-window .v-consent{cursor:pointer;margin:10px 0;align-items:flex-start}
 .pack-window .v-consent input,.pack-window .v-level input{accent-color:#d4ba81}
@@ -43,6 +50,6 @@
   .pack-window .pack-title .pack-control{padding-inline:8px}
 }
 @media(max-width:366px){
-  .pack-window .pack-title h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .pack-window .pack-title h2{font-size:16px}
   .pack-window .v-consent{font-size:13px}
 }

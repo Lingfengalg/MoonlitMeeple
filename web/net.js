@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A seat is scoped to the tab. The reconnect token is never in a URL.
 import { mount } from './ui.js';
+import {ensureArt} from './pack.js';
 
 const storageKey = 'jiangyue.local.seat.v1';
 let seat = '';
@@ -55,6 +56,7 @@ function connect() {
       }
       resuming = false;
       ui.connection('online');
+      if(msg.state.stage!=='lobby')ensureArt().catch(()=>{});
       ui.render(msg.state);
     }
   };
@@ -74,9 +76,30 @@ window.addEventListener('pageshow', () => {
 });
 connect();
 
+// Stable local shortcuts. A fragment selects a panel only. It cannot point to
+// a file, change a mixer setting, enter a room or start playback.
+const panels=new Map([['#resources',0],['#voice',1],['#music',2],['#effects',3],['#index',4]]);
+async function showLocalResources(){
+  const index=panels.get(location.hash);
+  if(index===undefined)return;
+  try{
+    const {openPacks}=await import('./pack.js');
+    const current=document.getElementById('local-packs');
+    if(current){
+      current.querySelectorAll('.pack-tabs button')[index]?.click();
+    }else await openPacks(index);
+  }catch{ui.error('本机资源面板载入失败，请刷新后重试。');}
+}
+window.addEventListener('hashchange',showLocalResources);
+showLocalResources();
+try{
+  if(localStorage.getItem('jiangyue.voice.preferred.v1')==='on')
+    import('./voice.js').then(v=>v.restoreVoice()).catch(()=>{});
+}catch{/* Storage can be disabled. Playback still requires an explicit click. */}
+
 window.addEventListener('jiangyue-catalog', async event => {
   try {
-    const {openCatalog} = await import('./catalog.js');
+    const [{openCatalog}] = await Promise.all([import('./catalog.js'),ensureArt()]);
     openCatalog(event.detail || {});
   } catch {
     ui.error('图鉴载入失败，请检查本地文件。');

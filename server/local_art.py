@@ -12,7 +12,7 @@ import stat
 
 from .art_catalog import BLOCKED, SUFFIXES, catalog, classify, normal, totals
 from .art_image import inspect_image
-from .assets import allows_gzip
+from .assets import manifest_response, private_object
 
 BASE = Path(__file__).resolve().parents[1]
 DEFAULT = BASE / ".local" / "resource_pak"
@@ -70,7 +70,7 @@ class Library:
         self.examples = []
         self.scanned = self.byte_count = 0
         self.native_packs = 0
-        self._wire = None
+        self._wire = self._lobby = None
 
     def note(self, reason, detail=""):
         self.ignored[reason] += 1
@@ -186,6 +186,20 @@ class Library:
             self._wire = (raw, gzip.compress(raw, compresslevel=4, mtime=0))
         return self._wire
 
+    def lobby(self):
+        # A cover and the two waiting-room badges are enough before joining.
+        # A private lobby request never enumerates a collection of portraits.
+        if self._lobby is None:
+            keys = ("ui:lobby", "ui:owner", "ui:ready")
+            items = {k: self.selected[k] for k in keys if k in self.selected}
+            content = {"v": 1, "partial": len(items) != len(self.selected),
+                       "images": {k: p.digest for k, p in items.items()},
+                       "verified": [k for k, p in items.items() if p.verified],
+                       "issues": dict(self.ignored)}
+            raw = json.dumps(content, separators=(",", ":")).encode("utf-8")
+            self._lobby = raw, gzip.compress(raw, compresslevel=4, mtime=0)
+        return self._lobby
+
     def response(self, resource, request, respond):
         # Host/Upgrade have already been checked by Hub. A web page on another
         # port, a cross-site image tag and untrusted Origins cannot read art.
@@ -195,15 +209,11 @@ class Library:
         if ((site and site != ["same-origin"]) or
                 (origin and origin != ["http://" + headers["Host"]])):
             return respond(403)
-        if resource == "manifest":
+        if resource in ("manifest", "lobby"):
             if headers.get_all("X-Moonlit-Art") != ["1"]:
                 return respond(403)
-            data, zipped = self.manifest()
-            extra = {"Vary": "Accept-Encoding"}
-            if len(data) >= 512 and allows_gzip(headers.get_all("Accept-Encoding")):
-                data = zipped
-                extra["Content-Encoding"] = "gzip"
-            return respond(200, data, "application/json; charset=utf-8", extra)
+            pair = self.lobby() if resource == "lobby" else self.manifest()
+            return manifest_response(pair, request, respond, "X-Moonlit-Art")
         picture = self.objects.get(resource)
         if picture is None:
             return respond(404)
@@ -213,11 +223,7 @@ class Library:
             return respond(404)
         if hashlib.sha256(data).hexdigest() != picture.digest:
             return respond(404)
-        tag = '"' + picture.digest + '"'
-        extra = {"ETag": tag, "Cache-Control": "private, max-age=300, immutable"}
-        if tag in headers.get_all("If-None-Match"):
-            return respond(304, b"", picture.mime, extra)
-        return respond(200, data, picture.mime, extra)
+        return private_object(request, respond, data, picture.mime, picture.digest)
 
 
 def load(root=DEFAULT):

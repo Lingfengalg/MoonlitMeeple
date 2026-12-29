@@ -31,7 +31,9 @@ def main():
                            cwd=ROOT, check=True, timeout=20)
         except subprocess.CalledProcessError:
             raise SystemExit("Module syntax error in " + path.name) from None
-    print("Passed offline checks and",len(modules),"JavaScript syntax checks.")
+    for name in ("clip-cache", "mobile-effects"):
+        subprocess.run([node, "tests/" + name + ".mjs"], cwd=ROOT, check=True, timeout=30)
+    print("Passed offline checks,",len(modules),"JavaScript syntax checks and 2 media checks.")
 
 
 if __name__ == "__main__":

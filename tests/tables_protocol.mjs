@@ -45,7 +45,9 @@ async function httpChecks(){
     assert.equal(h['referrer-policy'],'no-referrer');
     assert.equal(h['cross-origin-resource-policy'],'same-origin');
     const policy=h['content-security-policy']||'';
-    for(const dir of ["default-src 'self'","frame-ancestors 'none'","object-src 'none'","media-src 'none'"]){
+    const media=path==='/freekill'||path==='/index.html'?'blob:':"'none'";
+    assert.equal(policy.split(';').map(row=>row.trim()).find(row=>row.startsWith('media-src ')),'media-src '+media);
+    for(const dir of ["default-src 'self'","frame-ancestors 'none'","object-src 'none'"]){
       assert(policy.includes(dir),'missing policy '+dir);
     }
     if(path.endsWith('.json'))assert.match(h['content-type'],/application\/json/);

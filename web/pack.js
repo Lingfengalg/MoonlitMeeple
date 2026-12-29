@@ -51,6 +51,13 @@ function identify(path) {
   if (specials.has(p)) return specials.get(p);
   const a=p.split('/'), f=a.pop(), dir=a.join('/');
   if (!f || f.length>128 || !/^[\p{L}\p{N}_@#&!+\-. ]+$/u.test(f)) return '';
+  if (/^(?:combo|heal|mvp|rampage|rescue|violence)$/.test(dir)&&/^[a-z0-9_-]{1,72}$/.test(f))
+    return 'mobilefx:'+dir+'/'+f;
+  if (dir==='photo/kingdom/icon'&&/^(god|jin|qun|shu|unknown|wei|west|wild|wu)$/.test(f)) return 'kingdom:'+f;
+  if (/^selfarea\/skill\/(normal|compulsory|frequent|limited|wake|switch)$/.test(dir)&&
+      /^[12]-(normal|hover|disabled|down|down-hover)$/.test(f)) return 'skillbtn:'+a.at(-1)+'/'+f;
+  if (dir==='mark'&&/^@(limit-used|limit|quest-used|quest|switch-yin|switch|wake)$/.test(f))
+    return 'skillmark:'+f.slice(1);
   if (dir==='generals/dual') return 'dual:'+f;
   if (dir==='personalmark/qianlong') return 'mark:qianlong/'+f;
   if (dir==='card/suit') return 'suit:'+f;
@@ -294,7 +301,13 @@ async function readPictures(rows, progress, signal) {
 }
 
 let packs=[], active=new Map(), storage=true, revision='', startupIssue='';
-let channel;
+let channel, soundSelection=null;
+// Keep file handles only. Never open a sound from the picture importer.
+export function takeSoundSelection(){
+  const value=soundSelection;
+  soundSelection=null;
+  return value;
+}
 const weights = rows=>rows.reduce((a,b)=>a+b.entries.reduce((n,e)=>n+e.blob.size,0),0);
 function readStore(next,base) {
   return new Promise((resolve,reject)=>{
@@ -323,12 +336,24 @@ function readStore(next,base) {
 }
 
 export const asset = key=>active.get(lower(key))?.url||'';
-export const listAssets = (prefix='')=>[...active.values()].filter(e=>e.key.startsWith(lower(prefix))).map(e=>({...e}));
-export const frames = name=>listAssets('anim:'+lower(name).replace(/^\/+|\/+$/g,'')+'/')
-  .sort((a,b)=>order.compare(a.key,b.key)).map(e=>e.url);
+const frameCache=new Map(), blobByItem=new WeakMap();
+export const listAssets=(prefix='')=>{
+  const query=lower(prefix),out=[];
+  for(const e of active.values())if(e.key.startsWith(query))out.push({...e});
+  return out;
+};
+export const frames=name=>{
+  const prefix='anim:'+lower(name).replace(/^\/+|\/+$/g,'')+'/';
+  let result=frameCache.get(prefix);
+  if(!result){
+    result=listAssets(prefix).sort((a,b)=>order.compare(a.key,b.key)).map(e=>e.url);
+    if(result.length&&frameCache.size<256)frameCache.set(prefix,result);
+  }
+  return result.slice();
+};
 export const packInfo = ()=>packs.map(({id,name,enabled,entries})=>({id,name,enabled,images:entries.length}));
 export const packKey = (kind,who)=>who?.key?kind+':'+lower(who.key):byName.get(kind+':'+lower(who?.name))||'';
-export const packStatus = ()=>active.size?'本机 · '+active.size+' 图':'本机资源';
+export const packStatus = ()=>'本机资源';
 let repaintPending=false;
 function rejectedImage(img,url) {
   img.hidden=true;
@@ -340,7 +365,7 @@ export const originOf=key=>{
   const item=active.get(lower(key));
   return !item?'':item.mounted?(item.verified?'原包已核对':'本机目录'):'浏览器导入';
 };
-export function bitmap(key,cls='',fallback=null){
+export function bitmap(key,cls='',fallback=null,thumbnail=false){
   const url=asset(key);
   if (!url) return fallback;
   const img=document.createElement('img');
@@ -349,7 +374,7 @@ export function bitmap(key,cls='',fallback=null){
   img.dataset.asset=lower(key);
   img.dataset.origin=originOf(key);
   img.dataset.art=key.startsWith('avatar:')?'avatar':key.startsWith('dual:')?'dual':'picture';
-  if(cls.includes('pack-thumb'))img.loading='lazy';
+  if(thumbnail||cls.includes('pack-thumb')){img.loading='lazy';img.fetchPriority='low';}
   img.addEventListener('error',()=>rejectedImage(img,url),{once:true});
   img.src=url;
   return img;
@@ -361,13 +386,20 @@ const styles={
   'button:active/pressed':'pressed','button:active/disabled':'disabled'
 };
 function activate(rows) {
-  const old=active;
+  const old=active, kept=new Set();
+  frameCache.clear();
   active=new Map();
   packs=rows;
   for (const row of rows) if (row.enabled) {
     for (const {key,path,blob} of row.entries) {
       if (active.has(key) || !(blob instanceof Blob) || !/^image\/(png|jpeg|webp)$/.test(blob.type)) continue;
-      active.set(key,{key,path,url:URL.createObjectURL(blob),pack:row.id});
+      const prior=old.get(key);
+      const same=prior&&blobByItem.get(prior)===blob;
+      const url=same?prior.url:URL.createObjectURL(blob);
+      if(same)kept.add(url);
+      const record={key,path,url,pack:row.id};
+      blobByItem.set(record,blob);
+      active.set(key,record);
     }
   }
   mergeMount(active);
@@ -379,20 +411,28 @@ function activate(rows) {
   }
   html.classList.toggle('pack-enabled',active.size>0);
   window.dispatchEvent(new Event('jiangyue-art-changed'));
-  if (old.size) setTimeout(()=>{ for(const e of old.values()) if(!e.mounted)URL.revokeObjectURL(e.url); },1800);
+  if (old.size) setTimeout(()=>{ for(const e of old.values()) if(!e.mounted&&!kept.has(e.url))URL.revokeObjectURL(e.url); },1800);
 }
 const updateFromDisk=async()=>{
   const saved=await readStore();
   if (saved.packs?.length) await prepareCatalog();
   if (saved.revision!==revision) {revision=saved.revision;activate(saved.packs);}
 };
-async function refreshMount(rescan=false) {
-  await readMount(rescan);
+let allMounted=false, mountWork;
+async function refreshMount(rescan=false,initial=false,lobby=false) {
+  const partial=await readMount(rescan,lobby);
+  allMounted=!partial;
+  window.dispatchEvent(new CustomEvent('jiangyue-pack-refreshed',{detail:{initial}}));
   if(mountStats().count || document.documentElement.classList.contains('pack-enabled'))activate(packs);
 }
 export const ready=(async()=>{
   if(typeof window==='undefined')return;
-  const fromMount=refreshMount().catch(e=>{startupIssue=e.message;});
+  window.addEventListener('pagehide',()=>{soundSelection=null;});
+  const fromMount=refreshMount(false,true,true).catch(e=>{startupIssue=e.message;});
+  try{
+    if(localStorage.getItem('jiangyue.local-font.v1'))
+      import('./local-fonts.js').then(m=>m.restoreFont()).catch(()=>{});
+  }catch{ /* Local font preferences are optional in private mode. */ }
   try {
     await updateFromDisk();
     if(typeof BroadcastChannel==='function') {
@@ -402,6 +442,17 @@ export const ready=(async()=>{
   } catch {storage=false;startupIssue='浏览器不能保存图片。本机目录仍可独立使用。';}
   await fromMount;
 })();
+
+// Full inventory is fetched once when the player actually needs it. Game
+// packets, reconnects and rendering never wait on an HTTP media request.
+export async function ensureArt(){
+  await ready;
+  if(allMounted||typeof window==='undefined')return;
+  if(!mountWork)mountWork=refreshMount(false,true).catch(error=>{
+    startupIssue=error.message;
+  }).finally(()=>{mountWork=undefined;});
+  return mountWork;
+}
 
 async function commit(rows) {
   valid(rows.length<=40 && weights(rows)<=limits.total && rows.reduce((n,p)=>n+p.entries.length,0)<=limits.files,
@@ -443,7 +494,15 @@ const categoriesFor=(roster,uniqueSkills)=>[
   ['ui','牌桌',reviewItems],
   ['motion','演出',Object.entries(animationSizes).flatMap(([key,n])=>
     Array.from({length:n},(_,i)=>['anim:'+key+'/'+i,key+' · '+(i+1)]))],
-  ['skills','技能图',rowsFor('skill',[...uniqueSkills.values()])],
+  ['skills','技能按钮',[
+    ...Object.entries({normal:'普通',frequent:'常用',compulsory:'锁定',switch:'转换',limited:'限定',wake:'觉醒'}).flatMap(([type,title])=>{
+      const states=['normal','disabled','hover',...(['normal','frequent','limited','wake'].includes(type)?['down']:[]),
+        ...(['normal','frequent'].includes(type)?['down-hover']:[])];
+      return [1,2].flatMap(width=>states.map(state=>['skillbtn:'+type+'/'+width+'-'+state,
+        title+' · '+(width===1?'宽':'窄')+' · '+({normal:'普通',disabled:'不可用',hover:'悬停',down:'按下','down-hover':'按下悬停'})[state]]));
+    }),
+    ...['limit','limit-used','quest','quest-used','switch','switch-yin','wake'].map(id=>['skillmark:'+id,'技能标记 · '+id])
+  ]],
   ['avatars','小头像',rowsFor('avatar',roster.generals)]
 ];
 function tag(type,cls,...values) {
@@ -499,14 +558,16 @@ export function magnify(image,name) {
   return button;
 }
 
-export async function openPacks() {
-  const [categories]=await Promise.all([prepareCatalog(),ready]);
+export async function openPacks(initial=0) {
+  await ready;
+  let categories,members;
   if (document.getElementById('local-packs'))return;
   const popup=tag('dialog','pack-window');
   popup.id='local-packs'; popup.dataset.testid='pack-dialog';popup.setAttribute('aria-label','本机资源');
   const tabs=part('pack-tabs'), pictures=part('pack-panel'), voice=part('pack-voice');
-  const index=part('pack-voice pack-index');
-  index.hidden=true; voice.hidden=true;
+  const index=part('pack-voice pack-index'), music=part('pack-voice pack-music');
+  const gallery=part('pack-voice pack-gallery');
+  index.hidden=true; voice.hidden=true; music.hidden=true; gallery.hidden=true;
   const title=part('pack-title',tag('h2','','本机资源'),tabs,
     control('关闭',()=>popup.close(),'pack-close'));
   const toolbar=part('pack-tools'), notice=part('pack-notice',startupIssue);
@@ -514,16 +575,14 @@ export async function openPacks() {
   const sources=part('pack-sources'), listing=part('pack-listing');
   const overview=part('pack-overview');
   const pools=[['fusion','合并'],['tenyear','十周年'],['mobile','手杀'],['standard','标准']];
-  const members=new Map(pools.map(([id])=>[id,allHeroes.filter(g=>id==='fusion'||g.pack==='standard'||
-    (id==='tenyear'&&!mobilePacks.has(g.pack))||(id==='mobile'&&mobilePacks.has(g.pack)))]));
   let pool='fusion';
   const poolMatches=(g)=>!!asset('general:'+g.key);
   const heading=tag('h3','','图像覆盖');
   const details=tag('details','pack-readme',tag('summary','','支持哪些目录？'),
-    tag('p','','通用目录位于项目 .local/resource_pak。仅放已获使用权的包，点“重新检查”后其他浏览器刷新即可看见。选择文件夹或 ZIP 则单独保存在当前浏览器，优先于通用目录。'),
+    tag('p','','将你有权使用的原包目录拖到项目的 import-pack.cmd，再点“重新检查”。本机其他浏览器刷新后可用。单独选目录或 ZIP 只存此浏览器，优先于本机目录。'),
     tag('p','','选择 resource_pak、单个资源包、packages 或扩展目录。支持原版 image/generals、image/card、image/anim、image/kingdom 及相应子目录，按内部名精确匹配。'),
     tag('p','','可用静态 PNG、JPEG、WebP。每张最多 12 MiB、1600 万像素。ZIP 支持储存和 Deflate 压缩，请先解压加密包。手机不支持选目录时请选 ZIP。'),
-    tag('p','','图像面板不会读取语音、音乐、字体和脚本。仅选择你有权使用的图片。原包名称来自目录或 ZIP 文件名，不验证作者与发行渠道。'));
+    tag('p','','在这里仅导入图片。语音和音效请到“音效”沿用刚选的包，背景音乐请到“音乐”单独选文件。包名取自目录或 ZIP，不验证作者与发行渠道。'));
   let tab=0, missing=false, query='', busy=false, ask='', limit=30, operation=null, voiced=false;
   const q=tag('input','pack-search');
   q.type='search';q.placeholder='查名称或内部名';q.maxLength=64;q.dataset.testid='pack-search';
@@ -561,7 +620,7 @@ export async function openPacks() {
   function phase(value) {
     busy=value;
     if(value) popup.setAttribute('aria-busy','true'); else popup.removeAttribute('aria-busy');
-    for(const b of popup.querySelectorAll('.pack-tools button,.pack-sources button,.pack-tools input'))
+    for(const b of pictures.querySelectorAll('.pack-tools button,.pack-sources button,.pack-tools input'))
       if (b!==cancel) b.disabled=value;
     cancel.hidden=!operation;
   }
@@ -587,10 +646,15 @@ export async function openPacks() {
       operation=null; cancel.hidden=true;
       notice.textContent='正在保存到本机…';
       await commit([...result.imported,...packs]);
-      if (folder) window.dispatchEvent(new CustomEvent('jiangyue-local-folder',{detail:{files,packs:packInfo()}}));
+      const isSound=path=>/(?:^|\/)audio\/(?:skill|card|death|win|system)\/[^\\:]+\.(?:mp3|wav|opus|ogg)$/i.test(path);
+      const refs=folder?files.filter(f=>isSound(f.webkitRelativePath)):
+        rows.some(row=>isSound(row.path))?files:[];
+      soundSelection=refs.length?{files:refs,zip:!folder}:null;
+      window.dispatchEvent(new Event('jiangyue-local-folder'));
       const n=result.imported.reduce((sum,p)=>sum+p.entries.length,0);
       return '已导入 '+n+' 张'+(result.invalid?' · 拒绝 '+result.invalid+' 张':'')+
-        (result.duplicate?' · 同包重复 '+result.duplicate+' 张':'')+' · '+(storage?'已保存在此浏览器':'仅本页可用');
+        (result.duplicate?' · 同包重复 '+result.duplicate+' 张':'')+' · '+(storage?'已保存在此浏览器':'仅本页可用')+
+        (refs.length?' · 可在“音效”继续导入此包':'');
     });
   }
   function change(id,action) {
@@ -627,7 +691,7 @@ export async function openPacks() {
       tag('p','','主图 '+(selected.length-missed.length)+' · 仅头像 '+icons+' · 回退 '+(missed.length-icons)));
     const rescan=control('重新检查',()=>run(async()=>{
       await refreshMount(true);channel?.postMessage('mount');
-      return '本机目录已更新，共 '+mountStats().count+' 张可用图片。';
+      return '本机目录已更新，共 '+mountStats().count+' 张可用图片。语音请在“音效”查看。';
     }),'pack-rescan');
     const disk=part('pack-disk',part('pack-line',tag('b','','本机目录'),rescan),
       tag('p','',stats.count?stats.count+' 图 · 与上游内容相同 '+stats.verified+' 图':
@@ -662,7 +726,9 @@ export async function openPacks() {
     sources.append(...nodes,part('pack-clear-line',remove,ask&&control('取消',()=>{ask='';drawSources();},'pack-nevermind')));
   }
   function drawList(){
-    const list=tab===0?rowsFor('general',members.get(pool)):categories[tab][2];
+    const list=tab===0?rowsFor('general',members.get(pool)):[...categories[tab][2]];
+    if(categories[tab][0]==='skills')for(const {key} of listAssets('skill:'))
+      list.push([key,'独立技能图 · '+key.slice(6)]);
     const selected=list.filter(([key,name])=>(!missing || !asset(key)) &&
       (!query||lower(key+' '+name).includes(query)));
     missed.setAttribute('aria-pressed',String(missing));
@@ -683,6 +749,8 @@ export async function openPacks() {
     listing.replaceChildren(...nodes);
   }
   function redraft(){
+    if(!categories||pictures.hidden){pictureDirty=true;return;}
+    pictureDirty=false;
     drawSources();
     heading.textContent=tab===0?pools.find(([id])=>id===pool)[1]+'武将 · 主图覆盖':'图像覆盖';
     overview.replaceChildren(...categories.map(([id,label,rows],i)=>{
@@ -696,31 +764,63 @@ export async function openPacks() {
     }));
     drawList();
   }
-  let indexed=false;
+  let opening=false, pictureDirty=true;
+  async function showPictures(){
+    if(categories){if(pictureDirty)redraft();return;}
+    if(opening)return;
+    opening=true;
+    toolbar.hidden=filters.hidden=true;
+    notice.textContent='正在读取武将和卡牌目录…';
+    try{
+      const [data]=await Promise.all([prepareCatalog(),ensureArt()]);
+      if(!popup.isConnected||!popup.open)return;
+      categories=data;
+      members=new Map(pools.map(([id])=>[id,allHeroes.filter(g=>id==='fusion'||g.pack==='standard'||
+        (id==='tenyear'&&!mobilePacks.has(g.pack))||(id==='mobile'&&mobilePacks.has(g.pack)))]));
+      toolbar.hidden=filters.hidden=false;
+      notice.textContent=startupIssue;
+      redraft();
+      import('./local-fonts.js').then(m=>{if(fonts.isConnected)return m.mountFonts(fonts);})
+        .catch(()=>{fonts.textContent='本机字体不可用，继续使用默认字形。';});
+    }catch{
+      notice.textContent='武将目录暂不可用。请重新点“画面”重试。';
+    }finally{opening=false;}
+  }
+  let indexed=false,musicLoaded=false,hasGallery=false;
   function selectPane(which){
-    pictures.hidden=which!==0;voice.hidden=which!==1;index.hidden=which!==2;
+    pictures.hidden=which!==0;voice.hidden=which!==1;music.hidden=which!==2;gallery.hidden=which!==3;index.hidden=which!==4;
     Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===which)));
+    if(which===0)return showPictures();
     if(which===1&&!voiced){
       voiced=true;voice.textContent='正在载入…';
       import('./voice.js').then(module=>{voice.replaceChildren();return module.mountVoice(voice);})
         .catch(()=>{voice.textContent='语音模块暂不可用，图片仍可独立应用。';voiced=false;});
-    }else if(which===2&&!indexed){
+    }else if(which===2&&!musicLoaded){
+      musicLoaded=true;music.textContent='正在载入本机曲库…';
+      import('./music.js').then(module=>{if(music.isConnected)return module.mountMusic(music);})
+        .catch(()=>{music.textContent='音乐面板暂不可用，其他资源仍可使用。';musicLoaded=false;});
+    }else if(which===3&&!hasGallery){
+      hasGallery=true;gallery.textContent='正在核对本机特效…';
+      Promise.all([import('./effect-gallery.js'),ensureArt()]).then(([module])=>{if(gallery.isConnected)return module.mountGallery(gallery);})
+        .catch(()=>{gallery.textContent='未能载入特效预览，请刷新后重试。';hasGallery=false;});
+    }else if(which===4&&!indexed){
       indexed=true;index.textContent='正在读取目录…';
-      import('./voice.js').then(module=>module.mountIndex(index))
+      Promise.all([import('./voice.js'),ensureArt()]).then(([module])=>{if(index.isConnected)return module.mountIndex(index);})
         .catch(()=>{index.textContent='无法读取本机索引。请检查 free-resources.json。';indexed=false;});
     }
   }
   tabs.append(control('画面',()=>selectPane(0),'pack-pictures'),
-    control('音效',()=>selectPane(1),'pack-voice'),control('原包索引',()=>selectPane(2),'pack-index'));
-  selectPane(0);
+    control('音效',()=>selectPane(1),'pack-voice'),control('音乐',()=>selectPane(2),'pack-music'),
+    control('特效',()=>selectPane(3),'pack-fx'),control('原包索引',()=>selectPane(4),'pack-index'));
   q.oninput=()=>{query=lower(q.value.trim());limit=30;drawList();listing.scrollTop=0;};
   toolbar.append(...chooser('选择原包目录','pack-folder',true,choose),
     ...chooser('选择 ZIP','pack-zip',false,choose),cancel, label('pack-muted',storage?'手动导入仅存此浏览器':'手动导入仅当前页面'));
-  pictures.append(toolbar,notice,part('pack-columns',part('pack-left',sources,details),
+  const fonts=part('pack-font');
+  pictures.append(toolbar,notice,part('pack-columns',part('pack-left',sources,fonts,details),
     part('pack-right',heading,overview,filters,listing)));
-  popup.append(title,pictures,voice,index);
+  popup.append(title,pictures,voice,music,gallery,index);
   document.body.append(popup);
-  redraft();
+
   const refresh=()=>{if (!busy)redraft();};
   window.addEventListener('jiangyue-art-changed',refresh);
   popup.addEventListener('close',()=>{
@@ -729,4 +829,5 @@ export async function openPacks() {
     popup.remove();
   },{once:true});
   popup.showModal();
+  await selectPane([1,2,3,4].includes(initial)?initial:0);
 }

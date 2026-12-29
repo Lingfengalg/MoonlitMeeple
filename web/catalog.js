@@ -29,10 +29,10 @@ function filter(label,items,fn) {
   return input;
 }
 const shortPack = k => (data.packs[k]||k).replace('十周年-','');
-function drawing(x) {
+function drawing(x,thumbnail=false) {
   let svg;
-  if (x.kingdom && typeof art.portrait==='function') svg=art.portrait(x);
-  else svg=art.cardPicture(x)||art.emblem(x.kingdom ? art.insignia(x) : art.illustration(x));
+  if (x.kingdom && typeof art.portrait==='function') svg=art.portrait(x,thumbnail);
+  else svg=art.cardPicture(x,thumbnail)||art.emblem(x.kingdom ? art.insignia(x) : art.illustration(x));
   const cover=el('div','index-hero',svg);
   cover.dataset.faction=x.kingdom||'牌';
   const label=!svg.dataset.asset?'回退':svg.dataset.art==='avatar'?'小头像':'';
@@ -107,7 +107,7 @@ export function openCatalog(opts={}) {
     prev.disabled=page<=0;
     next.disabled=page>=maxPage-1;
     const tiles=batch.map(x=>{
-      const t=button([drawing(x),el('strong','',x.name),
+      const t=button([drawing(x,true),el('strong','',x.name),
         el('span','index-brief',x.kingdom ? x.kingdom+' · '+shortPack(x.pack) : x.type)],
         'index-tile',()=>focusItem(x,true),'catalog-item');
       t.dataset.key=x.key;

@@ -2,6 +2,7 @@
 // A presentation-only consumer. It never holds the socket, sends commands,
 // delays an answer, or interprets a translated game-log line as a game action.
 import {frames,asset} from './pack.js';
+import {createMobileEffects,renderMobileEffect} from './mobile-effects.js';
 import {playCue,stopVoice} from './audio-bridge.js';
 const storageKey = 'jiangyue.table.motion.v1';
 const modes = new Map([['normal','标准'], ['fast','快速'], ['off','关闭']]);
@@ -118,6 +119,7 @@ export function createEffects(root, stage, modal, cardFace) {
     if (modes.has(old)) selected = old;
   } catch {}
   let seq = 0;
+  const mobile=createMobileEffects();
   const groups = new Set();
   const mode = () => reduced.matches || !supported ? 'off' : selected;
   const speed = () => mode() === 'fast' ? .54 : 1;
@@ -125,7 +127,7 @@ export function createEffects(root, stage, modal, cardFace) {
     root.dataset.motion = mode();
     const toggle = stage.querySelector('[data-testid="motion"]');
     if (toggle) {
-      toggle.title = '动效设置 · ' + modes.get(mode());
+      toggle.title = '动效设置 · ' + modes.get(mode()) + ' · 音效与音乐';
       toggle.setAttribute('aria-label', toggle.title);
       toggle.dataset.mode = mode();
     }
@@ -284,7 +286,7 @@ export function createEffects(root, stage, modal, cardFace) {
     const skill = matches.length===1 ? matches[0] : null;
     const icon = cue.kind==='skill' && skill?.key && asset('skill:'+skill.key.toLowerCase());
     const verdict = cue.verdict || (cue.kind==='verdict' ? cue.title : '');
-    const choices = cue.kind==='damage' ? ['damage']
+    const choices = cue.kind==='damage' ? [...(cue.nature==='火'?['fire_damage']:cue.nature==='雷'?['thunder_damage']:[]),'damage']
       : cue.kind==='turn' ? ['playing']
       : cue.kind==='skill' ? [
           ...(skill?.key ? ['skill/'+skill.key,skill.key] : []),
@@ -392,6 +394,20 @@ export function createEffects(root, stage, modal, cardFace) {
     if (source && source.x>0 && source.x<innerWidth) result.set(own[0].seq,source);
     return result;
   }
+  function accent(item,state,delay,parent=layer){
+    if(!item||!framesAvailable(item)||document.hidden)return;
+    let scene;
+    try{
+      scene=group(item,delay,item.length,parent);
+      if(!renderMobileEffect(scene,item)){scene.remove();return;}
+      const speak=()=>{if(scene.part.isConnected)playCue({...item,actor:state.me},state);};
+      setTimeout(speak,Math.round((delay+item.voiceDelay)*speed()));
+    }catch{scene?.remove();}
+  }
+  function framesAvailable(item){
+    // No work or extra network request when there is no matching player pack.
+    return !!item?.number&&document.documentElement.classList.contains('pack-enabled');
+  }
   function render(previous, next, connected, starts) {
     const continuing = connected && previous.code && previous.code === next.code && previous.me === next.me &&
       (previous.stage === 'game' || previous.stage === 'room') && ['game','over'].includes(next.stage);
@@ -399,6 +415,8 @@ export function createEffects(root, stage, modal, cardFace) {
     const latest = rows.at(-1)?.seq || 0;
     const fresh = rows.filter(row => row.seq > seq);
     seq = latest;
+    let accents=[];
+    try{accents=mobile.observe(previous,next,connected);}catch{/* Optional artwork only. */}
     if (!continuing || document.hidden || mode() === 'off') {
       skip(false);
       return;
@@ -409,6 +427,7 @@ export function createEffects(root, stage, modal, cardFace) {
         const title = modal.querySelector('.result-title');
         if (title && previous.stage !== 'over') {
           playCue({kind:'result',actor:next.me},next);
+          accent(accents.at(-1),next,360,modal);
           const groupEnd = group({kind:'result'},0,800,title);
           const glint = node('finish');
           groupEnd.part.append(glint);
@@ -431,6 +450,7 @@ export function createEffects(root, stage, modal, cardFace) {
         }
       }
       if (!fresh.length) return;
+      accent(accents.at(-1),next,395);
       const cast = new Map();
       for (const el of stage.querySelectorAll('[data-actor]')) {
         const rect = box(el.querySelector('.portrait'));

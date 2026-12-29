@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { icon, emblem, insignia, illustration, portrait, cardPicture } from './art.js';
-import { packStatus, openPacks, bitmap, magnify } from './pack.js';
+import { packStatus, openPacks, bitmap, magnify, asset } from './pack.js';
 import { createEffects } from './effects.js';
 import { orders,handOrder,gestureIntent,touchDetails,explicitTouchConfirm } from './phone.js';
 
@@ -95,10 +95,10 @@ function head(s, valid) {
         span('', { title:'弃牌堆' }, icon('cards'), s.discard ?? '—')),
       span('connection ' + valid, { 'data-testid':'connection', title:status[valid] }, span('led'), span('conn-text', status[valid])),
       atTable && div('motion-tools',
-        button('motion','动效','compact','settings',{ title:'动效设置' }),
+        button('motion','动效','compact','settings',{ title:'牌桌动效、音效与音乐' }),
         button('skip-motion','跳过','compact','',{ title:'跳过本次演出 · Esc', disabled:true })),
       atTable && button('history', '记录', 'compact history-open', 'history', { title:'查看战报' }),
-      entry && button('resources',packStatus(),'compact pack-open','open',{title:'载入新月杀原包，管理本机图像与声音'}),
+      entry && button('resources',packStatus(),'compact pack-open','open',{title:'载入新月杀原包，管理本机图像、音效与音乐'}),
       entry && button('catalog', '武将图鉴', 'compact', 'history'),
       small('help', '操作说明', 'help'),
       !entry && small('leave', '离开房间', 'leave')));
@@ -179,8 +179,27 @@ function waitingScene(s, allow) {
 const kingdomNames = {wei:'魏',shu:'蜀',wu:'吴',qun:'群',jin:'晋',god:'神',wild:'野',ghost:'冥',evil:'evil'};
 const kingKey = g=>Object.entries(kingdomNames).find(([k,v])=>g?.kingdom===k||g?.kingdom===v)?.[0]||'unknown';
 const roleKey = role=>({主公:'lord',忠臣:'loyalist',反贼:'rebel',内奸:'renegade',未知:'unknown'}[role]||'');
-const skillPic = sk=>(sk?.key && bitmap('skill:'+sk.key,'pack-small')) ||
-  (switchState(sk) ? bitmap(switchState(sk)==='阴'?'status:switch-yin':'status:switch','pack-small') : null);
+function skillPic(sk){
+  const picture=sk?.key&&bitmap('skill:'+sk.key,'pack-small');
+  if(picture)return picture;
+  const state=switchState(sk);
+  const mark=state?(state==='阴'?'switch-yin':'switch'):
+    ({quest:'quest',limited:'limit',wake:'wake'})[sk?.buttonKind];
+  return mark?(bitmap('skillmark:'+mark,'pack-small')||bitmap('status:'+mark,'pack-small')):null;
+}
+function originalButton(button,skill){
+  const kind=({compulsory:'compulsory',limited:'limited',switch:'switch',wake:'wake',quest:'limited'})[skill.buttonKind]||'normal';
+  const prefix='skillbtn:'+kind+'/';
+  if(!asset(prefix+'1-normal'))return button;
+  button.dataset.skin=kind;
+  for(const width of [1,2]){
+    for(const [attr,state] of [['idle','normal'],['mute','disabled'],['hot','hover'],['down','down']]){
+      const url=asset(prefix+width+'-'+state)||asset(prefix+width+'-normal');
+      if(url)button.style.setProperty('--skin-'+width+'-'+attr,'url("'+url+'")');
+    }
+  }
+  return button;
+}
 const gearPic = (c,judge=false)=>bitmap((judge?'judge:':'equip:')+c.key,'pack-gear') ||
   (!judge && /马|绝影|赤兔|的卢|大宛|紫骍|爪黄|骅骝|白鹄/.test(c.name)?bitmap('equip:horse','pack-gear'):null);
 function faction(g) {
@@ -304,9 +323,9 @@ function skillsPane(p, s, allow) {
     skills.map(skill => {
       const can = allow && !!s.request && (skill.enabled || skill.selected);
       return div('skill-wrap' + on(skill.selected,' chosen') + on(can, ' enabled'), { 'data-skill':keyOf(skill) },
-        button('skill', skill.name || skill.key, 'skill', '', {
+        originalButton(button('skill', skill.name || skill.key, 'skill', '', {
           'data-id':keyOf(skill), disabled:!can, ...sel(skill.selected),
-        }, skillPic(skill), switchState(skill) && span('switch-state', {'data-testid':'switch-state'},switchState(skill))),
+        }, skillPic(skill), switchState(skill) && span('switch-state', {'data-testid':'switch-state'},switchState(skill))),skill),
         small('skill-info', '查看技能 ' + skill.name, 'info', { 'data-id':keyOf(skill) }));
     }),
     !skills.length && span('muted', '暂无技能'));
@@ -897,6 +916,7 @@ function mount(root, send) {
         modes.map(([key,name]) => button('motion-option',name,'motion-option','',
           {'data-id':key,...sel(selected === key)}, span('motion-description',captions[key]),
           selected === key && icon('check'))),
+        div('pack-actions',button('table-sound','语音与音效','compact'),button('table-music','背景音乐','compact')),
         n('p','fine',!supported ? '浏览器未提供动效支持，已自动关闭。' :
           reduced ? '系统已开启减少动态效果。系统设置优先，偏好会为你保留。' : '偏好仅保存在本机浏览器。'))];
     }
@@ -1146,6 +1166,9 @@ function mount(root, send) {
       case 'motion': fx.skip(); return show('motion');
       case 'motion-option': fx.choose(id); hide(); return;
       case 'skip-motion': fx.skip(); return;
+      case 'table-sound': case 'table-music':
+        hide();
+        return openPacks(action==='table-music'?2:1).catch(()=>notice('声音面板未能载入，请刷新后重试。'));
       case 'resources': return openPacks().catch(()=>notice('原包管理器未能载入，请刷新后重试。'));
       case 'catalog': return window.dispatchEvent(new Event('jiangyue-catalog'));
       case 'pick-general': {

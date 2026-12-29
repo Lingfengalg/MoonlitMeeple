@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* One transparent stage. Keep controls, targets and the modal close button
+   usable while a short scene is running. Images come only from local packs. */
+.fx-scene.mfx-scene { z-index:4; pointer-events:none; user-select:none; }
+.mfx-stage {
+  display:block; position:absolute; left:50%; top:48%; width:min(94%,138vh,880px);
+  aspect-ratio:16 / 9; transform:translate(-50%,-50%); isolation:isolate;
+  line-height:0; pointer-events:none;
+}
+.mfx-stage::before {
+  content:""; position:absolute; inset:5% -3%; z-index:-1;
+  background:radial-gradient(ellipse,#0a1723a6 0,#08182480 38%,transparent 72%);
+}
+.fx-layer > .mfx-scene .mfx-stage { left:50vw; top:42vh; width:min(92vw,126vh,880px); }
+.mfx-sprite {
+  position:absolute; display:block; max-width:none; max-height:none; object-fit:contain;
+  transform:translate(-50%,-50%); transform-origin:center; user-select:none; pointer-events:none;
+}
+.mfx-stage[hidden],.mfx-sprite[hidden],.mfx-sprite:not([src]),[data-motion="off"] .mfx-stage { display:none; }
+@media (max-width:760px) {
+  .fx-layer > .mfx-scene .mfx-stage { top:41vh; width:96vw; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .fx-layer > .mfx-scene .mfx-stage { top:40vh; width:min(85vw,116vh); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mfx-stage,.mfx-scene { display:none !important; }
+}

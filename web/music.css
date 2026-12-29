@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+.pack-music .mu-layout {
+  --honey:#f1d499; --reed:#9cd9c9; --quiet:#abc0bb;
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.03fr);
+  gap:26px; color:#f4ecd9; padding:4px 0 8px; font-size:14px;
+}
+.pack-music :is(.mu-left,.mu-right,.mu-now,.mu-label,.mu-select,.mu-list) { min-width:0; }
+.pack-music .mu-player {
+  border:1px solid #debb7569; padding:24px 20px 19px; border-radius:5px;
+  background:radial-gradient(ellipse at 18% 0%,#32988b4a,transparent 56%),
+    linear-gradient(140deg,#153d42,#0a252e 57%,#091d27);
+  box-shadow:0 8px 24px #03151e33,inset 0 0 0 4px #0a20266b,inset 0 0 0 5px #dcc07d21;
+}
+.pack-music .mu-front {
+  display:grid; gap:20px; align-items:center; grid-template-columns:94px minmax(0,1fr); padding:4px;
+}
+.pack-music .mu-disc {
+  width:100%; aspect-ratio:1; display:grid; place-items:center; border-radius:50%;
+  border:1px solid #e1bc7782; box-shadow:0 5px 11px #00111482,inset 0 0 0 4px #09242a;
+  background:repeating-radial-gradient(circle,#edcb8424 0 1px,transparent 1px 4px),
+    conic-gradient(from 55deg,#0c2832,#175151,#092029 33%,#0b2128 50%,#236562 70%,#0c2832);
+}
+.pack-music .mu-disc::before {
+  content:""; width:35%; aspect-ratio:1; border-radius:50%; border:1px solid #f6d599;
+  background:radial-gradient(circle,#0d2a31 0 12%,#deb978 14% 21%,#946638 24% 26%,#d3aa67 28% 58%,#956432 60%);
+  box-shadow:0 0 0 5px #061b22,0 0 0 6px #d7aa6159;
+}
+.pack-music .mu-badge { font-size:12px; letter-spacing:.12em; color:var(--honey); }
+.pack-music .playing .mu-badge { color:var(--reed); }
+.pack-music .playing .mu-disc { border-color:var(--reed); box-shadow:0 0 14px #79d3b842; }
+.pack-window .pack-music .mu-title,.pack-window .pack-music .mu-top h3 {
+  color:#f6e0b0; font:700 21px/1.4 var(--display); margin:0;
+}
+.pack-window .pack-music .mu-title {
+  margin:5px 0; color:#fff1d3; text-overflow:ellipsis; white-space:nowrap; overflow:hidden;
+}
+.pack-music .mu-source,.pack-music .mu-count,.pack-music .mu-label small {
+  color:var(--quiet); font:400 12px/1.5 var(--body); font-variant-numeric:tabular-nums;
+}
+.pack-music .mu-hint { color:#b5c9c1; font-size:13px; line-height:1.7; margin:15px 0 0; }
+.pack-music .mu-hint + .mu-hint { margin-top:6px; color:var(--quiet); }
+.pack-music .mu-progress,.pack-music .mu-settings {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:9px;
+}
+.pack-music .mu-progress { margin:20px 0 14px; }
+.pack-music .mu-settings {
+  grid-template-columns:auto minmax(0,1fr) auto auto; padding-top:16px;
+  margin-top:18px; border-top:1px solid #a9c2b029;
+}
+.pack-music .mu-time,.pack-music .mu-level {
+  color:#c9dfd5; font-size:12px; min-width:32px; font-variant-numeric:tabular-nums; text-align:center;
+}
+.pack-music input[type=range] {
+  min-width:0; width:100%; accent-color:#e0bf7d; height:30px; margin:0; cursor:pointer;
+}
+.pack-music input[type=range]:disabled { opacity:.42; cursor:default; }
+.pack-music .mu-transport,.pack-music .mu-top,.pack-music .mu-tools {
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap; justify-content:space-between;
+}
+.pack-music .mu-transport { justify-content:center; }
+.pack-music .mu-play,.pack-music .mu-play[aria-pressed=true] {
+  color:#13292b; font-weight:700; background:linear-gradient(#f6dca4,#c9a060);
+  border-color:#f0c37b; min-width:92px; min-height:42px; font-size:16px;
+}
+.pack-music .mu-play:enabled:hover { color:#082529; background:#ffe7b4; }
+.pack-music .mu-loop {
+  min-width:0; padding:6px 5px; color:#e7d5b1; background:#0b222b;
+  border:1px solid #cda96573; border-radius:3px; min-height:36px; font-size:13px;
+}
+.pack-music .mu-settings .pack-control { min-width:78px; padding:5px 8px; font-size:13px; }
+.pack-music .mu-tools { justify-content:flex-start; margin:14px 0 0; }
+.pack-music .mu-status { min-height:32px; padding:6px 0; font-size:13px; line-height:1.5; color:var(--reed); }
+.pack-music .mu-status.issue { color:#f1b7a0; }
+.pack-music .mu-list {
+  background:#06191f9c; max-height:min(438px,54vh); overflow:auto; overscroll-behavior:contain;
+  border-block:1px solid #ccac705e;
+}
+.pack-music .mu-empty {
+  padding:50px 15px; color:var(--quiet); font-size:13px; line-height:1.65; text-align:center;
+}
+.pack-music .mu-empty b { color:#ecdbbb; font:600 17px/1.5 var(--display); }
+.pack-music .mu-empty p { margin:7px 0 0; }
+.pack-music .mu-row {
+  display:grid; align-items:center; gap:9px; grid-template-columns:minmax(0,1fr) auto;
+  padding:6px 8px 6px 5px; border-bottom:1px solid #98bfac24;
+}
+.pack-music .mu-row:last-child { border-bottom:none; }
+.pack-music .mu-row .mu-select {
+  display:grid; grid-template-columns:28px minmax(0,1fr); text-align:left; padding:7px;
+  border:1px solid transparent; background:transparent; color:#e7eddc;
+}
+.pack-music .mu-select[aria-pressed=true] {
+  background:#1e4a49; color:#f9e3b7; border-color:#96c6a078;
+}
+.pack-music .mu-label { display:grid; gap:2px; }
+.pack-music .mu-label b { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; font-weight:500; }
+.pack-music .mu-number { color:#98c2b1; font:italic 17px/1 Georgia,serif; }
+.pack-music .mu-row .danger { font-size:13px; background:transparent; padding:6px 8px; }
+@media (max-width:780px) {
+  .pack-music .mu-layout { grid-template-columns:minmax(0,1fr); gap:18px; }
+  .pack-music .mu-player { padding:15px; }
+  .pack-music .mu-front { grid-template-columns:64px minmax(0,1fr); gap:14px; }
+  .pack-music .mu-progress { margin:8px 0; }
+  .pack-music .mu-settings { margin-top:10px; padding-top:10px; gap:6px; }
+  .pack-music .mu-hint { margin-top:9px; font-size:12px; }
+  .pack-music .mu-tools { margin-top:8px; }
+  .pack-music .mu-list { overflow:visible; max-height:none; }
+  .pack-music .mu-empty { padding:22px 12px; }
+  .pack-window .pack-music .mu-title { font-size:18px; margin:1px 0; }
+}
+@media (max-width:355px) {
+  .pack-music .mu-player { padding-inline:10px; }
+  .pack-music .mu-front { grid-template-columns:48px minmax(0,1fr); gap:10px; }
+  .pack-music .mu-play,.pack-music .mu-play[aria-pressed=true] { min-width:70px; }
+  .pack-music .mu-loop { font-size:12px; padding-inline:2px; }
+  .pack-music .mu-settings .pack-control { min-width:66px; padding-inline:3px; }
+  .pack-music .mu-source { font-size:11px; }
+}

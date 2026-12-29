@@ -3,10 +3,10 @@
 // comes from a room, the wire protocol, a pack manifest or localStorage.
 const root='/_local/art/';
 let images=new Map(), issues={}, broken=new Set(), available=false;
-export async function readMount(rescan=false) {
+export async function readMount(rescan=false,lobby=false) {
   if(typeof window==='undefined') return;
-  const response=await fetch(root+'manifest',{
-    mode:'same-origin',redirect:'error',cache:'no-store',
+  const response=await fetch(root+(lobby?'lobby':'manifest'),{
+    mode:'same-origin',redirect:'error',cache:rescan?'no-store':'no-cache',
     headers:{'X-Moonlit-Art':'1',...(rescan?{'X-Moonlit-Rescan':'1'}:{})}
   });
   if(response.status===429)throw Error('正在核对本机目录，请稍后再试。');
@@ -27,6 +27,7 @@ export async function readMount(rescan=false) {
   issues=info.issues||{};
   images=next;
   broken=new Set();
+  return lobby&&info.partial===true;
 }
 export function mergeMount(active) {
   for (const [key,item] of images) if(!active.has(key)&&!broken.has(item.url))active.set(key,item);

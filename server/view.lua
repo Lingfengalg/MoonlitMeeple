@@ -166,8 +166,14 @@ local function player(p,me,req,index)
   end
   for _,key in ipairs(keys) do
     local info=skill(key,mine and H.item(req,"SkillButton",key))
-    if Fk.skills[key] and Fk.skills[key]:hasTag(Skill.Switch) then
+    local active=Fk.skills[key]
+    if active and active:hasTag(Skill.Switch) then
       info.switchState=p:getSwitchSkillState(key)==fk.SwitchYang and "阳" or "阴"
+      info.buttonKind="switch"
+    elseif active and active:hasTag(Skill.Wake) then info.buttonKind="wake"
+    elseif active and active:hasTag(Skill.Limited) then info.buttonKind="limited"
+    elseif active and active:hasTag(Skill.Quest) then info.buttonKind="quest"
+    elseif active and active:hasTag(Skill.Compulsory) then info.buttonKind="compulsory"
     end
     table.insert(skills,info)
   end
@@ -260,6 +266,18 @@ local fxTypes={control=true,defensive=true,drawcard=true,masochism=true,negative
   offensive=true,special=true,support=true,switch=true}
 local function notice(id,cmd,raw,count)
   local view=stream(id)
+  if cmd=="LogEvent" then
+    local d=cbor.decode(raw)
+    -- Keep only a bounded hint until the next public skill log. The hidden
+    -- general, deputy and any native file paths are never sent to a browser.
+    view.voice=nil
+    if type(d)=="table" and d.type=="PlaySkillSound" and type(d.name)=="string"
+        and #d.name<=128 and d.name:match("^[%w_+%-]+$")
+        and type(d.i)=="number" and d.i>=1 and d.i<=99 and d.i%1==0 then
+      view.voice={name=d.name,number=d.i,general=d.general}
+    end
+    return
+  end
   if cmd=="MoveCards" then
     for _,m in ipairs(cbor.decode(raw)[1]) do
       local actor=seat(m.to)
@@ -301,6 +319,8 @@ local function notice(id,cmd,raw,count)
     return
   end
   local e=cbor.decode(raw)
+  local sound=view.voice
+  view.voice=nil
   local k=e.type
   local kind=kinds[k]
   if not kind then return end
@@ -337,6 +357,13 @@ local function notice(id,cmd,raw,count)
   elseif kind=="skill" or kind=="judgeStart" or kind=="retrial" then
     local title=label(e.arg)
     if #title>0 and #title<=72 and title~=e.arg then data.title=title end
+    if kind=="skill" and data.title and actor and type(e.arg)=="string" then
+      local who=H.room:getPlayerById(actor)
+      local known=actor==id or H.over or (H.revealed[id] or {})[actor]==who.general
+      if known and sound and sound.name==e.arg and sound.general==who.general then
+        data.voiceNumber=sound.number
+      end
+    end
     if kind=="retrial" then data.card=face(e.arg2) end
   elseif kind=="judgeDraw" or kind=="judge" or kind=="nullified" then
     data.card=face(e.arg)
@@ -351,6 +378,27 @@ local function notice(id,cmd,raw,count)
   elseif kind=="damage" or kind=="loss" or kind=="recover" or kind=="round" then
     data.amount=tonumber(e.arg)
     if kind=="damage" then data.nature=nature[e.arg2] end
+    -- Read only public seat numbers and actual HP change from the active event.
+    -- Do not expose the event, its cards, the triggering skill or its private marks.
+    if kind=="damage" or kind=="recover" then
+      local event=H.room.logic:getCurrentEvent()
+      local hp=event and event.event==GameEvent.ChangeHp and event.data
+      if hp and seat(hp.who)==actor then
+        if kind=="damage" and hp.reason=="damage" then
+          local n=tonumber(hp.num)
+          if n and n%1==0 and n<=0 and n>=-2147483647 then data.hpChange=n end
+        elseif kind=="recover" and hp.recoverEvent then
+          local source=hp.recoverEvent.recoverBy
+          local giver=seat(source)
+          if not source then
+            data.recoverBy=0
+          elseif giver and (giver==actor or giver==id or H.over or
+              (H.revealed[id] or {})[giver]==H.room:getPlayerById(giver).general) then
+            data.recoverBy=giver
+          end
+        end
+      end
+    end
   end
   if count and (kind=="dying" or kind=="damage" or kind=="death") then
     H.metrics[kind]=H.metrics[kind]+1
@@ -364,7 +412,7 @@ local function notice(id,cmd,raw,count)
   if text~="" then keep(view.log,text,60) end
 end
 function H.notify(id,cmd,raw,count)
-  if cmd=="GameLog" or cmd=="MoveCards" or cmd=="Animate" then
+  if cmd=="GameLog" or cmd=="MoveCards" or cmd=="Animate" or cmd=="LogEvent" then
     local ok,err=pcall(notice,id,cmd,raw,count)
     if not ok then H.note("log",tostring(err)) end
   end

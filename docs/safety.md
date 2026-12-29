@@ -22,6 +22,19 @@ node tests/local_art.mjs 8766 --fixture
 
 浏览器核验独立配置刷新、初始请求量、60 项解码、身份局选将和结算、真实 HTTP 响应与自然尺寸，最后隔离模拟一张无效图像并重新检查。日常实例若已加载个人图片，在测试前应先确认截图可以保留在本机。空目录下的浏览器独立导入回归可用 `node tests/pack.mjs 8765 --private` 运行。
 
+## 可选的私有素材验收
+
+`tests/media_decode.mjs` 做逐文件摘要与浏览器解码核对。`tests/media_ui.mjs` 和 `tests/local_art.mjs --media` 需要有对应武将、真实字体及音效的匹配包。它们与通用回归的合成样本不同。报告与截屏含私有内容，只保存在项目的 `.local/`，不要公开上传。音频测试保持 Chromium 静音，不检查物理扬声器。
+
+```sh
+node tests/media_performance.mjs 8765 --private
+node tests/media_ui.mjs 8765
+node tests/local_art.mjs 8765 --media --skills
+node tests/media_decode.mjs 8765
+```
+
+[加载策略](media-cache.md)列出网络统计口径和内存回收。新增加的 `tests/test_private_pack.py` 用合成样本检查去重、路径、篡改和旧版本保护。Linux 运行 `python -B -E -s -m tests.ssh_probe` 复验私有 Unix 套接字，Windows 离线测试只覆盖传输选择、相同来源限制、平台拒绝和不同停止标记。
+
 ## 先做离线检查
 
 按 [README](../README.md) 准备虚拟环境。以下 `python` 均指项目的 `.venv` 解释器。在 Windows PowerShell 可直接使用 `.\.venv\Scripts\python.exe`，无需修改执行策略。下列命令从项目根目录运行。不使用 `-O`，测试依赖断言。

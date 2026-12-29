@@ -138,12 +138,29 @@ class DirectoryTest(unittest.TestCase):
         for key, value in [("Host", "untrusted.invalid"), ("Origin", "https://untrusted.invalid"),
                            ("Sec-Fetch-Site", "cross-site"), ("Sec-Fetch-Site", "same-site")]:
             self.assertEqual(self.request("manifest", **{**auth, key: value}).status_code, 403)
+        self.assertEqual(self.request("lobby").status_code,403)
+        self.assertEqual(self.request("lobby", **{**auth,"Sec-Fetch-Site":"same-site"}).status_code,403)
+        lobby = self.request("lobby", **auth)
+        self.assertTrue(json.loads(lobby.body)["partial"])
+        self.assertNotIn(b"general:", lobby.body)
+        self.assertLess(len(lobby.body),1024)
+        self.assertEqual(self.request("lobby", **{**auth,"If-None-Match":lobby.headers["ETag"]}).status_code,304)
         raw = self.request("manifest", **auth)
         self.assertEqual(raw.status_code, 200)
         self.assertNotIn(b"packages", raw.body)
         self.assertNotIn(self.folder.name.encode(), raw.body)
         zipped = self.request("manifest", **{**auth, "Accept-Encoding": "gzip"})
         self.assertEqual(gzip.decompress(zipped.body), raw.body)
+        self.assertIn("private", zipped.headers["Cache-Control"])
+        self.assertIn("X-Moonlit-Art", zipped.headers["Vary"])
+        tag = zipped.headers["ETag"]
+        check = {**auth, "Accept-Encoding": "gzip", "If-None-Match": 'W/' + tag}
+        warm = self.request("manifest", **check)
+        self.assertEqual((warm.status_code, warm.body), (304, b""))
+        self.assertNotIn("Content-Length", warm.headers)
+        self.assertEqual(self.request("manifest", **{**check,"X-Moonlit-Art":"0"}).status_code,403)
+        self.assertEqual(self.request("manifest", **{**check,"X-Moonlit-Rescan":"1"}).status_code,200)
+        self.assertEqual(self.request("manifest", **{**auth,"If-None-Match":tag}).status_code,200)
         key = json.loads(raw.body)["images"]["general:liubei"]
         for path in ["../start.py", "manifest?test=1", "image/generals/caocao.png", key + "%2F"]:
             self.assertEqual(self.request(path, **auth).status_code, 404)

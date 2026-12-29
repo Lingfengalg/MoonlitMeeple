@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from engine_test import opened, click
 
-FIELDS = {"seq", "kind", "actor", "targets", "amount", "title", "nature", "card", "animation"}
+FIELDS = {"seq", "kind", "actor", "targets", "amount", "title", "nature", "card", "animation",
+          "hpChange", "recoverBy", "voiceNumber"}
 FACE = {"key", "name", "suit", "number", "type"}
 
 
@@ -23,6 +24,20 @@ class Effects(unittest.TestCase):
         self.assertEqual(seqs, list(range(seqs[0], seqs[-1] + 1)))
         for c in s["cues"]:
             self.assertLessEqual(set(c), FIELDS)
+            if "hpChange" in c:
+                self.assertEqual(c["kind"], "damage")
+                self.assertIs(type(c["hpChange"]), int)
+                self.assertLessEqual(-2147483647, c["hpChange"])
+                self.assertLessEqual(c["hpChange"], 0)
+            if "recoverBy" in c:
+                self.assertEqual(c["kind"], "recover")
+                self.assertIs(type(c["recoverBy"]), int)
+                self.assertIn(c["recoverBy"], {0} | {p["id"] for p in s["players"]})
+            if "voiceNumber" in c:
+                self.assertEqual(c["kind"], "skill")
+                self.assertTrue(c.get("title"))
+                self.assertIs(type(c["voiceNumber"]), int)
+                self.assertIn(c["voiceNumber"], range(1, 100))
             if "animation" in c:
                 self.assertEqual(c["kind"],"skill")
                 self.assertIn(c["animation"],{"big","control","defensive","drawcard","masochism",
@@ -61,6 +76,8 @@ class Effects(unittest.TestCase):
         self.assertLessEqual({"start", "round", "turn", "draw", "play", "skill", "response",
                               "judgeStart", "judgeDraw", "judge", "verdict", "recover",
                               "damage", "dying", "death"}, set(counts))
+        self.assertTrue(any(c.get("hpChange") == -1 for c in seen.values()))
+        self.assertTrue(any(c.get("recoverBy") == c["actor"] for c in seen.values() if c["kind"] == "recover"))
         self.assertTrue(any(c.get("title") == "咆哮" for c in seen.values()))
         self.assertTrue(any(c.get("card", {}).get("key") == "jink" and c["kind"] == "response"
                             for c in seen.values()))
@@ -175,6 +192,38 @@ class Effects(unittest.TestCase):
         self.assertFalse(a["table"])
         self.assertEqual(g.h.metrics["played"], 0)
         self.assertEqual(g.h.metrics["damage"], 1)
+
+    def test_sound_number_requires_a_matching_visible_skill(self):
+        g = opened()
+        before = g.snapshot(2)["cues"]
+        g.lua.execute("""
+            local H=...
+            H.enter(1)
+            local player=H.room:getPlayerById(1)
+            local function announce(skill,number,general)
+              player:doNotify("LogEvent",{type="PlaySkillSound",name=skill,
+                i=number,general=general,path="private-asset"})
+              player:doNotify("GameLog",{type="#InvokeSkill",arg="rende",from=1})
+            end
+            announce("rende",2,player.general)
+            announce("rende",100,player.general)
+            announce("rende",1.5,player.general)
+            announce("not-the-skill",2,player.general)
+            announce("rende",2,"not-the-general")
+            player:doNotify("GameLog",{type="#InvokeSkill",arg="rende",from=1})
+            local target=H.room:getPlayerById(2)
+            H.room:setPlayerGeneral(target,"zhaoyun",true,true)
+            player:doNotify("LogEvent",{type="PlaySkillSound",name="longdan",i=3,general=target.general})
+            player:doNotify("GameLog",{type="#InvokeSkill",arg="longdan",from=2})
+            H.leave()
+        """, g.h)
+        self.assertEqual(g.snapshot(2)["cues"], before)
+        mine = g.snapshot(1)
+        self.verify_view(mine)
+        cues = mine["cues"][-7:]
+        self.assertEqual(cues[0]["voiceNumber"], 2)
+        self.assertFalse(any("voiceNumber" in c for c in cues[1:]))
+        self.assertNotIn("private-asset", json.dumps(cues))
 
     def test_retired_first_controller(self):
         g = opened()

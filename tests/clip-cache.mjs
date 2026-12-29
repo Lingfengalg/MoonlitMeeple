@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import assert from 'node:assert/strict';
+import {ClipCache,automaticBudget} from '../web/clip-cache.js';
+const cache=new ClipCache(16);
+let decodes=0;
+const clip=mib=>()=>({n:++decodes,length:mib*131072,numberOfChannels:2});
+assert.equal(automaticBudget(0),64);assert.equal(automaticBudget(8,true),32);
+assert.equal(automaticBudget(2),16);assert.equal(automaticBudget(undefined,true),32);
+assert.equal(automaticBudget(8),64);assert.throws(()=>cache.resize(999),RangeError);
+const first=cache.get('a',clip(8));
+assert.equal(cache.get('a',clip(8)),first);await first;
+await cache.get('b',clip(8));await cache.get('a',clip(8));
+assert.equal(decodes,2);assert.equal(cache.used,16*1048576);
+await cache.get('c',clip(1));
+assert.deepEqual([...cache.items.keys()],['a','c']);
+await cache.get('oversize',clip(20));assert.equal(cache.items.size,2);
+cache.resize(0);assert.equal(cache.used,0);
+await cache.get('a',clip(1));assert.equal(cache.items.size,0);
+cache.resize(256);
+await assert.rejects(cache.get('bad',()=>{throw Error('failed');}));
+assert.equal(cache.pending.size,0);
+const old=cache.get('swap',clip(8));cache.clear();
+const fresh=cache.get('swap',clip(1));await Promise.all([old,fresh]);
+assert.equal(cache.used,1048576);assert.equal(cache.items.size,1);
+assert.equal(cache.pending.size,0);
+console.log('PASS clip cache: budgets, coalescing, LRU, resize, failures and pack changes');
