@@ -34,6 +34,20 @@
   background:#11212ad9; font-size:10px; line-height:1.5; content:"回退";
 }
 .pack-enabled .general-choice .regalia:has([data-art="avatar"])::after { content:"头像"; }
+/* Image substitution only. Keep alternate editions distinct from matched originals. */
+.regalia:has(>.pack-portrait[data-art="alternate"])::after,
+.detail-art .pack-magnify[data-art="alternate"]::after,
+.skill-candidate:has(.pack-portrait[data-art="alternate"])::after {
+  content:"异版"; position:absolute; right:2px; top:45%; pointer-events:none;
+  color:#ffe0a1; background:#122228e8; border:1px solid #ddbe7f70; border-radius:2px;
+  padding:1px 3px; font:600 10px/1.3 var(--body); white-space:nowrap;
+}
+.general-choice .regalia:has(>.pack-portrait[data-art="alternate"])::after {
+  content:"同人物异版"; top:auto; bottom:44%; right:4px;
+}
+.detail-art .pack-magnify[data-art="alternate"]::after { top:auto; bottom:2px; }
+.skill-candidate:has(.pack-portrait[data-art="alternate"])::after { top:7px; left:7px; right:auto; }
+.index-hero[data-alternate] .pack-miss { color:#ffe0a1; pointer-events:none; }
 .detail-art:has(.pack-card) { width:66px; height:95px; }
 .pack-bitmap[hidden] { display:none; }
 .regalia .crest-kingdom:has(.pack-crest), .general-choice .crest-kingdom:has(.pack-crest) { background:none; padding:0; clip-path:none; }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {roomChat} from './room-chat.js';
+import {bindAccount} from './account-session.js';
 import {games, hostLight, seats as seatCount, optionValue} from './games.js';
 import {cover, ship, shoreline} from './atelier.js';
 
+const chat = roomChat(message => !waiting && write(message));
 const el = id => document.getElementById(id);
 const node = (tag, cls='', text='') => {
   const n=document.createElement(tag); if(cls)n.className=cls; n.textContent=text; return n;
@@ -12,6 +15,7 @@ const auth='jy.tables.v1', player='jy.alias';
 let state=null, socket, stopped=false, attempts=0, online=false, waiting=false, token=use(auth);
 let tableKey='',activeRoot=null, loaded=new Map(), serial=0, page='home', ranks, selected='全部', rooms=[],gamesOnline=[];
 const sheet=el('sheet'), body=el('sheet-body'),mount=el('mount');
+const recheck=bindAccount(()=>{stopped=true; socket?.close();});
 let fade;
 function notify(message){
   const target=sheet.open?body.querySelector('.form-error'):null;
@@ -21,7 +25,7 @@ function notify(message){
 }
 function remember(value){token=value;use(auth, value);}
 function write(data) {
-  if(!online || socket.readyState!==WebSocket.OPEN){notify('正在连接本机服务');return false;}
+  if(!online || socket.readyState!==WebSocket.OPEN){notify('正在连接会馆');return false;}
   const message=JSON.stringify(data);
   if(new TextEncoder().encode(message).length>4096){notify('本次输入太长，请分次提交');return false;}
   socket.send(message);return true;
@@ -29,13 +33,14 @@ function write(data) {
 function act(action){return write({type:'act',revision:state.revision,action});}
 function status(on){
   online=on;
-  el('signal').textContent=on?'本机已连接':'连接中';
+  if(!on)chat.offline();
+  el('signal').textContent=on?'已连接':'连接中';
   el('signal').classList.toggle('live',on);
   el('down').hidden=on||!token;
 }
 function connect(){
   status(false);
-  const ws=socket=new WebSocket('ws://'+location.host+'/tables','moonlit.v1');
+  const ws=socket=new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://')+location.host+'/tables','moonlit.v1');
   ws.onopen=()=>{
     if(ws!==socket)return;
     attempts=0;
@@ -46,6 +51,7 @@ function connect(){
   ws.onmessage=event=>{
     if(ws!==socket)return;
     const msg=JSON.parse(event.data);
+    if(chat.receive(msg))return;
     if(msg.type==='rooms'){rooms=msg.rooms; renderRooms();return;}
     if(msg.type==='session'){remember(msg.token);return;}
     if(msg.type==='error'){
@@ -65,16 +71,19 @@ function connect(){
     }
     status(true);waiting=false;show(msg.state);
   };
-  ws.onclose=()=>{
+  ws.onclose=event=>{
     if(ws!==socket||stopped)return;
+    recheck(event);
+    if(stopped)return;
     status(false);
     setTimeout(()=>{if(ws===socket&&!stopped)connect();},Math.min(7000,400*2**attempts++));
   };
 }
-window.addEventListener('pagehide',()=>{stopped=true; socket?.close();});
+window.addEventListener('pagehide',()=>{stopped=true; chat.offline(); socket?.close();});
 window.addEventListener('pageshow',e=>{if(stopped||e.persisted){stopped=false;connect();}});
 function show(s){
   state=s;serial++;
+  chat.room(s);
   const hall=s.stage==='hall';
   el('home').hidden=!hall;el('table').hidden=hall;
   if(hall){
@@ -135,7 +144,7 @@ function room(s){
   const start=btn(s.me===s.host?'开始游戏':'等待房主开局','solid',()=>write({type:'start',revision:s.revision}));
   start.dataset.testid='start';start.disabled=s.me!==s.host||s.players.some(p=>!p.online);
   actions.append(btn('离开房间','outline',leave),start);
-  content.append(seats,node('p','muted room-note',(s.listed?'本机可见 · ':'私密房间 · ')+'在同一电脑的另一个浏览器中输入上方房间码。'),actions);
+  content.append(seats,node('p','muted room-note',(s.listed?'大厅可见 · ':'私密房间 · ')+'请同伴在同一会馆输入上方房间码。'),actions);
   box.append(visual,content);mount.replaceChildren(box);
 }
 async function copyRoom(){
@@ -184,7 +193,7 @@ function openForm(key='',code=''){
       fields.push({id,field,choices:rule.choices});
     }
     const flag=node('label','flag');listed=node('input');listed.type='checkbox';listed.dataset.testid='listed';
-    flag.append(listed,'在本机房间列表展示');form.append(flag);
+    flag.append(listed,'在会馆公开房间列表展示');form.append(flag);
     form.append(node('p','muted',key==='campaign'?'房主担任主持人，成员可以中途加入。':'开局时空位会由陪练补齐，邀请朋友请先等他们入座。'));
   }else{
     invite=node('input');invite.required=true;invite.maxLength=6;invite.autocomplete='off';invite.value=code;
@@ -209,7 +218,7 @@ function openForm(key='',code=''){
 function renderRooms(){
   el('room-n').textContent=rooms.length?' '+rooms.length:'';
   const area=el('rooms');area.replaceChildren();
-  if(!rooms.length)area.append(node('p','empty','暂无开放房间。开桌时可选择在本机展示。'));
+  if(!rooms.length)area.append(node('p','empty','暂无公开房间。开桌时可选择在大厅展示。'));
   for(const r of rooms){
     const row=node('div','listed');
     row.append(node('strong','',games[r.game]?.title),node('span','',r.code),node('span','muted',r.count+' / '+r.size+' 人'),btn('加入','outline',()=>openForm('',r.code)));

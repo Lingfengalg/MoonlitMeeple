@@ -10,6 +10,7 @@ import secrets
 import time
 import unicodedata
 
+from .room_chat import RoomChat
 from .registry import GAMES, validate_options
 
 CODES = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -53,6 +54,7 @@ class Member:
     key: str
     bot: bool = False
     gone: float = 0
+    account: str = ""
 
     def public(self):
         return dict(id=self.id, name=self.name, bot=self.bot, online=self.bot or self.ws is not None)
@@ -64,6 +66,7 @@ class Table:
         self.game, self.spec, self.code = game, GAMES[game], code
         self.size, self.options, self.listed = size, options, listed
         self.players = {}
+        self.chat = RoomChat(code)
         self.host, self.revision, self.match = 1, 0, 0
         self.engine = self.timer = None
         self.closed = False
@@ -89,10 +92,12 @@ class Table:
         need(self.open(), "这个房间已满或已开局")
         need(not any(p.name.casefold()==name.casefold() for p in self.players.values()), "昵称已被占用")
         pid = next(i for i in range(1,self.size+1) if i not in self.players)
-        seat = Member(pid, name, self, ws, secrets.token_urlsafe(24))
+        seat = Member(pid, name, self, ws, secrets.token_urlsafe(24),
+                      account=getattr(ws, "account_subject", ""))
         if self.engine:
             self.engine.add_player(seat.public())
         self.players[pid] = seat
+        self.chat.admit(seat)
         self.foyer.claim(ws, seat)
         await self.foyer.send(ws, "session", token=seat.key)
         await self.changed(public=True)
@@ -170,6 +175,7 @@ class Table:
             if ws:
                 await self.foyer.welcome(ws, note)
         self.players.clear()
+        self.chat.recent.clear()
         self.engine = None
         await self.foyer.publish()
 
@@ -255,6 +261,7 @@ class Tables:
     def release(self, seat):
         self.seated.pop(seat.ws,None)
         self.keys.pop(seat.key,None)
+        seat.chat_connection = None
         seat.ws, seat.key, seat.gone = None,"",0
 
     async def dispatch(self, ws, msg):
@@ -267,7 +274,8 @@ class Tables:
         if kind=="resume":
             key = msg.get("token")
             seat = self.keys.get(key) if type(key) is str else None
-            need(seat is not None, "房间已结束或重连窗口已过")
+            need(seat is not None and seat.account == getattr(ws, "account_subject", ""),
+                 "房间已结束或重连窗口已过")
             async with seat.table.lock:
                 need(seat.ws is None and self.keys.get(key) is seat, "这个座位已在另一页打开")
                 self.claim(ws,seat)
@@ -304,6 +312,7 @@ class Tables:
         if seat:
             async with seat.table.lock:
                 if seat.ws is ws:
+                    seat.chat_connection = None
                     seat.ws,seat.gone = None,time.monotonic()
                     await seat.table.changed()
 

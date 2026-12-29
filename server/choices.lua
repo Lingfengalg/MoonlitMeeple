@@ -169,6 +169,22 @@ local function inline(req)
   table.insertTable(out,H.widgetOptions(req))
   return out
 end
+-- Match the actual meaning of cancel in each native request handler. The
+-- response handlers leave a conversion skill before declining a response.
+local function cancelLabel(cmd,h)
+  if cmd=="AskForSkillInvoke" then return "放弃发动" end
+  if not h then return end
+  if cmd=="PlayCard" or cmd=="AskForUseActiveSkill" then
+    if h.sub_selection_flag then return "返回上一步" end
+    -- A follow-up step can cancel distribution but keep the cards (Yiji).
+    if cmd=="AskForUseActiveSkill" then return "取消" end
+    if h.selected_card then return "撤销选择" end
+    return "退出技能"
+  end
+  if cmd=="AskForUseCard" or cmd=="AskForResponseCard" then
+    return h.skill_name and "退出技能" or "放弃响应"
+  end
+end
 local function requestView(req)
   prepare(req)
   local h,cmd,d=req.handler,req.cmd,req.data or {}
@@ -194,7 +210,8 @@ local function requestView(req)
     if cmd=="PlayCard" then out.cancel=not not (h.skill_name or h.selected_card) end
     out.inline={}
     for _,o in ipairs(inline(req)) do
-      table.insert(out.inline,{key=o.key,name=o.name,selected=o.selected,enabled=o.enabled})
+      table.insert(out.inline,{key=o.key,name=o.name,selected=o.selected,
+        enabled=o.enabled,directSend=o.directSend})
     end
   else
     for _,o in ipairs(req.options) do
@@ -217,6 +234,7 @@ local function requestView(req)
       end
     end
   end
+  if out.cancel and not out.cancelLabel then out.cancelLabel=cancelLabel(cmd,h) end
   return out
 end
 local function active(req,fn)

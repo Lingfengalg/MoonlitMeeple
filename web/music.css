@@ -68,7 +68,7 @@
   border:1px solid #cda96573; border-radius:3px; min-height:36px; font-size:13px;
 }
 .pack-music .mu-settings .pack-control { min-width:78px; padding:5px 8px; font-size:13px; }
-.pack-music .mu-tools { justify-content:flex-start; margin:14px 0 0; }
+.pack-music .mu-tools { flex-wrap:wrap; justify-content:flex-start; margin:14px 0 0; }
 .pack-music .mu-status { min-height:32px; padding:6px 0; font-size:13px; line-height:1.5; color:var(--reed); }
 .pack-music .mu-status.issue { color:#f1b7a0; }
 .pack-music .mu-list {

@@ -24,6 +24,12 @@ a{text-decoration:none;color:inherit}
 .signal{gap:9px;font-size:13px;color:var(--dim);white-space:nowrap}
 .signal:before{content:'';width:7px;height:7px;border-radius:50%;background:#c5af79;box-shadow:0 0 0 4px #728d8221}
 .signal.live:before{background:#80c6a6}
+.account-link{display:flex;align-items:center;gap:9px;min-height:40px;white-space:nowrap;color:var(--gold);font-size:13px}
+.account-link span{max-width:7em;color:var(--light);text-overflow:ellipsis;overflow:hidden}
+.account-link b{font-weight:500;border-bottom:1px solid #eac28855}
+.account-link:hover b{border-color:currentColor}
+@media(max-width:1050px){.account-link span{display:none}}
+@media(max-width:425px){.head-in:has(.account-link:not([hidden])) .signal{display:none}}
 #home button,.desk-head button,.room-card button,#sheet button{transition:background-color .18s,color .18s,transform .18s,border-color .18s}
 .solid,.outline,.lite,.back{display:inline-flex;align-items:center;justify-content:center;gap:16px;min-height:42px;border-radius:6px;font-weight:600}
 .outline{border:1px solid #c8ab77a3;color:#efd4a9;padding:0 20px;background:#18302f66}

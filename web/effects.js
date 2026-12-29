@@ -436,6 +436,8 @@ export function createEffects(root, stage, modal, cardFace) {
         }
         return;
       }
+      const startCue = fresh.find(row=>row.kind==='start');
+      if (startCue) playCue(startCue,next);
       const area = stage.querySelector('.play-area');
       if (!area || modal.open) { skip(); return; }
       const middle = box(area);

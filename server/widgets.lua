@@ -77,7 +77,8 @@ function H.widgetOptions(req)
       if spec.direct_send and type(item.refresh_data)=="table" then
         enabled=enabled and contains(item.refresh_data,v)
       end
-      out[#out+1]={key="in:"..i,name=caption(v),value=v,selected=not not selected,enabled=enabled}
+      out[#out+1]={key="in:"..i,name=caption(v),value=v,selected=not not selected,
+        enabled=enabled,directSend=spec.direct_send or nil}
     end
   end
   return out

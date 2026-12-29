@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0b1c21">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>江月 · 会馆账号</title>
+<link rel="icon" href="/moon.svg">
+<link rel="stylesheet" href="/account.css">
+<script type="module" src="/account.js"></script>
+</head>
+<body>
+<div class="scenery" aria-hidden="true"></div>
+<main>
+  <header class="brand">
+    <img src="/moon.svg" width="48" height="48" alt="">
+    <h1>江月</h1>
+    <p>桌游会馆</p>
+  </header>
+
+  <section class="desk" aria-label="会馆账号">
+    <p class="destination"><span>前往</span><strong id="destination">桌游大厅</strong></p>
+    <p id="checking" role="status" hidden>正在确认登录状态…</p>
+    <noscript>请启用 JavaScript 后重新打开本页。</noscript>
+
+    <div id="guest" hidden>
+      <div class="tabs" role="tablist" aria-label="账号操作">
+        <button id="login" data-testid="account-login-tab" type="button" role="tab" aria-controls="entry" aria-selected="true">登录</button>
+        <button id="register" data-testid="account-register-tab" type="button" role="tab" aria-controls="entry" aria-selected="false" tabindex="-1">注册</button>
+      </div>
+      <div id="entry" role="tabpanel" aria-labelledby="login">
+        <form id="access" method="post" novalidate autocomplete="off">
+          <label for="name">账号名</label>
+          <input id="name" data-testid="account-name" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required aria-describedby="name-hint" placeholder="请输入账号名">
+          <p id="name-hint" class="hint">2–16 个字符，可用汉字、字母、数字、下划线或连字符</p>
+          <label for="password">密码</label>
+          <div class="password">
+            <input id="password" data-testid="account-password" type="password" autocomplete="off" required placeholder="8–128 个字符">
+            <button id="reveal" type="button" aria-controls="password" aria-label="显示密码" aria-pressed="false">显示</button>
+          </div>
+          <div id="extra" hidden>
+            <label for="confirm">确认密码</label>
+            <input id="confirm" data-testid="account-confirm" type="password" autocomplete="off" disabled placeholder="再输入一次密码">
+            <label for="invite">邀请码</label>
+            <input id="invite" data-testid="account-invite" type="text" inputmode="numeric" pattern="[0-9]{8}" spellcheck="false" autocomplete="off" aria-describedby="invite-hint" disabled placeholder="8 位数字">
+            <p id="invite-hint" class="hint">请向会馆管理员索取永久邀请码，仅注册时需要。</p>
+          </div>
+          <button id="submit" class="primary" data-testid="account-submit" type="submit">登录并进入</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="member" hidden>
+      <p>当前账号</p>
+      <h2 id="current" dir="auto"></h2>
+      <a id="continue" data-testid="account-continue" class="primary" href="/">继续游戏</a>
+      <button id="logout" data-testid="account-logout" type="button">退出登录</button>
+    </div>
+
+    <p id="error" data-testid="account-error" role="alert"></p>
+  </section>
+  <footer>北宋&ensp;·&ensp;王希孟《千里江山图》局部</footer>
+</main>
+</body>
+</html>

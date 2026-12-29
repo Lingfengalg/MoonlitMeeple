@@ -1,6 +1,6 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { bitmap, packKey } from './pack.js';
+import { bitmap, packKey, portraitBitmap } from './pack.js';
 // Inline icons use only application-owned path data. Server text is always a text node.
 const NS = 'http://www.w3.org/2000/svg';
 const strokes = {
@@ -147,9 +147,7 @@ export function cardPicture(card,thumbnail=false) {
   return bitmap(packKey('card',card),'pack-card',null,thumbnail);
 }
 export function facePicture(general,small=false,thumbnail=false) {
-  const key=packKey('general',general);
-  const icon=key.replace(/^general:/,'avatar:');
-  return bitmap(small?icon:key,'war-figure pack-portrait',null,thumbnail) || bitmap(small?key:icon,'war-figure pack-portrait',null,thumbnail);
+  return portraitBitmap(packKey('general',general),'war-figure pack-portrait',small,thumbnail);
 }
 function portrait(general,thumbnail=false) {
   const art=facePicture(general,false,thumbnail);

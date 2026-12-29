@@ -6,6 +6,7 @@ import roster from './rosters.js';
 import { asset, zipEntries, takeSoundSelection } from './pack.js';
 
 const hasDOM=typeof window!=='undefined';
+const mountName=typeof location!=='undefined'&&location.protocol==='https:'?'会馆目录':'本机目录';
 const MiB=1048576, cap={files:8000, names:50000, bytes:512*MiB, each:2*MiB, seconds:15};
 const requireValue=(condition,why='文件格式不支持')=>{if(!condition)throw new Error(why);};
 const lower=value=>String(value||'').normalize('NFC').toLowerCase();
@@ -30,6 +31,26 @@ export function indexMatch(key,kind){
 const effects={chain:'连环',draw:'摸牌',losehp:'失去体力',losemaxhp:'失去体力上限',recast:'重铸',
   damage:'伤害',turn:'回合',judgegood:'判定有利',judgebad:'判定不利',dying:'濒死',recover:'回复',
   normal_damage:'普通伤害',fire_damage:'火焰伤害',ice_damage:'冰冻伤害',thunder_damage:'雷电伤害'};
+// User-supplied desktop events, independent of the Git resource index. Only
+// the exact MP3 bytes named here qualify, never a generic win/lose/music file.
+const nativeEvents=new Map([
+  ['audio:system/egg1',11667,'db163f487efaa01232219c675b74e86852ddec654dcd76112fb7633daa89a0bc','互动 · 鸡蛋 1'],
+  ['audio:system/egg2',9160,'9d55defa1aa754a7eb6e05329c5840bfb5bc7d89bb49fc82bfac1fd76b3a5e85','互动 · 鸡蛋 2'],
+  ['audio:system/flower1',30894,'fdbc2a1094da5151253d7d000d3e83a673ead24c65d8c83ba90302dfed01f9af','互动 · 鲜花 1'],
+  ['audio:system/flower2',35491,'9289f26f8ba6cd9fbcfbb1d09e22ec80cf1ddd5ba96aa27a3f7b2e35472992b5','互动 · 鲜花 2'],
+  ['audio:system/fly1',5816,'861f68ec4d59c17c2a28b3e209e372e8a644b71eb245f6183d3d257ceda9b5ec','互动 · 飞行 1'],
+  ['audio:system/fly2',6652,'741821cd55de3acc9395ca417d49a50b90aedf29b0c3ed905790068dbdaa39ac','互动 · 飞行 2'],
+  ['audio:system/gamestart',42130,'603269589320f52fd88fdc9f661415cd1584f42059fc8de5e80a90b4eb6839f0','游戏开始'],
+  ['audio:system/lose',27617,'6dc181ca36859246719917d38aa90a307e51eec687c3b40ee7e3012f7511e29a','结算 · 失败'],
+  ['audio:system/ready',16054,'aaa3c8e0975cb9cc0b88161b7804f6f084a71f7a7ca33fe72a421d18a4eaf2f6','准备'],
+  ['audio:system/shoe1',6949,'8138c317bc4cf6e992b20f9ef8d8db8a3f6cfec2f7832b36b7913da5c9a36d5d','互动 · 鞋子 1'],
+  ['audio:system/shoe2',6181,'a9458a53c9cf6ed998c3792e12d26eb332eec6f125c18a31fec9cc409d8c32c3','互动 · 鞋子 2'],
+  ['audio:system/win',26990,'af13fa377421019215b39a6dcc62c4d8947119550bf25655140c04812efc02ae','结算 · 胜利'],
+  ['audio:system/wine1',56359,'d04bda8573a87be2ad7c1b8e0c688efc3eeb0028b47c62ba9e06f386b2e9b37f','互动 · 酒 1'],
+  ['audio:system/wine2',42149,'ce707953159dd84838cd56d8a91903883dc6c2ad29a15bfd493331606426fd19','互动 · 酒 2'],
+].map(([key,size,digest,label])=>[key,{size,digest,label}]));
+const blockedPrefix=new Set(['packages','mobile_effect','tenyear','mobile','standard','standard_cards',
+  'maneuvering','script','scripts','fonts','images']);
 const damageKinds={普通:'normal',火:'fire',冰:'ice',雷:'thunder'};
 const commonGear={armor:'防具',horse:'坐骑',weapon:'武器'};
 const generalMap=new Map(roster.generals.map(x=>[lower(x.key),x]));
@@ -48,7 +69,7 @@ const keyOf=(type,id)=>'audio:'+type+'/'+lower(id);
 function simpleKey(key){
   return key.replace(/^audio:card\/(?:male|female)\//,'audio:card/');
 }
-export function soundKey(path) {
+function soundPath(path, allowNative) {
   if(typeof path!=='string'||path.length>720||!/\.(mp3|wav|opus|ogg)$/i.test(path))return '';
   if(/[:\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(path))return '';
   const parts=lower(path).split('/');
@@ -60,9 +81,23 @@ export function soundKey(path) {
   if(suffix.length!==2&&!(suffix.length===3&&suffix[0]==='card'&&['male','female','common'].includes(suffix[1])))return '';
   const [type]=suffix,id=suffix.at(-1).replace(/\.[a-z0-9]+$/,'');
   if(!Object.hasOwn(classes,type)||!/^[a-z0-9_+-]{1,128}$/.test(id))return '';
-  if(type==='system'&&!eventNames.has(id))return '';
+  if(type==='system'&&!eventNames.has(id)){
+    if(!allowNative||!parts.at(-1).endsWith('.mp3')||!nativeEvents.has(keyOf('system',id))||
+      parts.slice(0,pos).some(p=>blockedPrefix.has(p)))return '';
+  }
   if(suffix.length===3&&suffix[1]==='common'&&!Object.hasOwn(commonGear,id))return '';
   return keyOf(type,(suffix.length===3?suffix[1]+'/':'')+id);
+}
+export function soundKey(path){return soundPath(path,false);}
+export function candidateKey(path,size){
+  const key=soundPath(path,true), spec=nativeEvents.get(key);
+  return spec&&size!==spec.size?'':key;
+}
+export async function nativeMatch(key,bytes){
+  const spec=nativeEvents.get(key);
+  if(!spec||!(bytes instanceof Uint8Array)||bytes.byteLength!==spec.size||!globalThis.crypto?.subtle)return false;
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  return Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('')===spec.digest;
 }
 function supported(key,allowed){
   if(!key)return false;
@@ -80,7 +115,7 @@ export function checkHeader(bytes,name){
 
 let catalogQuery;
 function catalog(){
-  if(!catalogQuery)catalogQuery=fetch('./free-resources.json',{credentials:'omit',redirect:'error'})
+  if(!catalogQuery)catalogQuery=fetch('./free-resources.json',{mode:'same-origin',credentials:'same-origin',redirect:'error'})
     .then(response=>{requireValue(response.ok,'无法读取本机目录');return response.json();})
     .then(data=>{
       requireValue(data?.version==='free-resources/2026-12-29.2'&&Object.keys(indexLabels).every(
@@ -132,6 +167,20 @@ export function cueNames(cue,state){
   }
   const system=cue.kind==='loss'?'losehp':cue.kind;
   if(eventNames.has(system))return [keyOf('system',system)];
+  return [];
+}
+
+// Only a public start cue or the finished game's own winner list can drive
+// these sounds. No automatic "ready" or gift sounds without an engine event.
+export function nativeCueNames(cue,state){
+  if(!cue||!state||!Array.isArray(state.players)||!state.players.some(p=>p.id===state.me))return [];
+  if(cue.kind==='start'&&state.stage==='game'&&Number.isInteger(cue.seq)&&cue.seq>0&&
+      Array.isArray(state.cues)&&state.cues.some(c=>c.kind==='start'&&c.seq===cue.seq))
+    return ['audio:system/gamestart'];
+  if(cue.kind==='result'&&cue.actor===state.me&&state.stage==='over'&&
+      Array.isArray(state.winners)&&state.winners.length&&
+      state.winners.every(id=>state.players.some(p=>p.id===id)))
+    return [state.winners.includes(state.me)?'audio:system/win':'audio:system/lose'];
   return [];
 }
 
@@ -192,7 +241,11 @@ function synchronize(snapshot){
   revision=snapshot.revision;
   active=new Map();
   for(const row of rows)if(row.enabled)
-    for(const item of row.items)if(!active.has(item.key))active.set(item.key,{...item,pack:row.name});
+    for(const item of row.items){
+      const spec=nativeEvents.get(item.key);
+      if(spec&&(item.localHash!==spec.digest||item.blob?.size!==spec.size))continue;
+      if(!active.has(item.key))active.set(item.key,{...item,pack:row.name});
+    }
   for(const [key,clip] of mounted)if(!active.has(key))active.set(key,clip);
   variants=new Map();
   for(const key of active.keys())if(key.startsWith('audio:skill/')&&digit.test(key)){
@@ -234,7 +287,7 @@ async function refresh(){
 // No paths, user names or blobs are accepted from a room or a manifest.
 // The directory is a fallback beneath explicitly enabled browser overlays.
 const mountRoot='/_local/voice/';
-const localRequest={mode:'same-origin',credentials:'omit',redirect:'error',cache:'default',
+const localRequest={mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'default',
   headers:{'X-Moonlit-Voice':'1','X-Moonlit-Cache':'1'}};
 async function refreshDirectory(){
   const serial=++scanNumber;
@@ -247,11 +300,13 @@ async function refreshDirectory(){
     const verified=new Set(info.verified), next=new Map();
     let matches=0;
     for(const [key,digest] of pairs){
+      const spec=nativeEvents.get(key);
       if(typeof digest!=='string'||!/^[0-9a-f]{64}$/.test(digest)||
-          soundKey('audio/'+key.slice(6)+'.mp3')!==key)continue;
-      const exact=verified.has(key);
+          (spec ? digest!==spec.digest : soundKey('audio/'+key.slice(6)+'.mp3')!==key))continue;
+      const exact=!spec&&verified.has(key);
       if(exact)matches++;
-      next.set(key,{key,digest,pack:exact?'本机目录 · 原包已核对':'本机目录',verified:exact});
+      const pack=spec?mountName+' · 客户端短音':exact?mountName+' · 原包已核对':mountName;
+      next.set(key,{key,digest,pack,verified:exact});
     }
     if(serial!==scanNumber)return;
     mountIssue=info.issues?.mount?'本机目录无法读取。':'';
@@ -264,6 +319,11 @@ async function refreshDirectory(){
   }
 }
 async function readClip(entry){
+  const data=await clipBytes(entry);
+  if(nativeEvents.has(entry.key))requireValue(await nativeMatch(entry.key,new Uint8Array(data)));
+  return data;
+}
+async function clipBytes(entry){
   if(entry.blob)return entry.blob.arrayBuffer();
   const response=await fetch(mountRoot+entry.digest,localRequest);
   const length=Number(response.headers.get('Content-Length'));
@@ -339,7 +399,8 @@ export async function previewClip(key){
 }
 export function playCue(cue,state){
   if(!enabled||!active.size||!hasDOM||document.hidden)return false;
-  for(const stem of cueNames(cue,state)){
+  // General-specific victory speech retains priority over the system sound.
+  for(const stem of [...cueNames(cue,state),...nativeCueNames(cue,state)]){
     const matches=active.has(stem)?[stem]:variants.get(stem);
     if(!matches?.length)continue;
     const next=((lastChoice.get(stem)??-1)+1)%matches.length;
@@ -352,7 +413,7 @@ export function playCue(cue,state){
 if(hasDOM){
   const picked=()=>{
     const value=takeSoundSelection();
-    const files=value?.files?.filter(f=>f instanceof File&&(value.zip||soundKey(f.webkitRelativePath)));
+    const files=value?.files?.filter(f=>f instanceof File&&(value.zip||candidateKey(f.webkitRelativePath,f.size)));
     pending=files?.length?{files,zip:value.zip}:null;
     window.dispatchEvent(new Event('jiangyue-audio-changed'));
   };
@@ -375,8 +436,8 @@ async function scan(input, zip, signal, progress){
   let bytes=0, invalid=0, duplicate=0;
   const chosen=[];
   for(const f of files){
-    const key=soundKey(f.path);
-    if(!supported(key,allowed))continue;
+    const key=candidateKey(f.path,f.size);
+    if(!nativeEvents.has(key)&&!supported(key,allowed))continue;
     if(!f.read||f.size>cap.each||f.size<30){invalid++;continue;}
     chosen.push({...f,key});
     bytes+=f.size;
@@ -395,11 +456,15 @@ async function scan(input, zip, signal, progress){
     try{
       const bytes=await item.read();
       requireValue(checkHeader(bytes,item.path));
+      const spec=nativeEvents.get(item.key);
+      if(spec)requireValue(await nativeMatch(item.key,bytes));
       const blob=new Blob([bytes]);
       const decoded=await decoder.decodeAudioData(bytes.buffer);
       requireValue(decoded.numberOfChannels<=2&&decoded.duration>0&&decoded.duration<=cap.seconds);
       if(!groups.has(group))groups.set(group,new Map());
-      groups.get(group).set(item.key,{key:item.key,blob,seconds:decoded.duration});
+      const clip={key:item.key,blob,seconds:decoded.duration};
+      if(spec)clip.localHash=spec.digest;
+      groups.get(group).set(item.key,clip);
     }catch{invalid++;}
   }
   requireValue(!signal.aborted,'已取消，原有音效未变。');
@@ -433,6 +498,7 @@ function addStyles(){
   const link=tag('link','');link.id='jy-voice-css';link.rel='stylesheet';link.href='./voice.css';document.head.append(link);
 }
 function fileName(key){
+  if(nativeEvents.has(key))return nativeEvents.get(key).label;
   const id=key.split(/[/:]/).at(-1);
   const kind=key.replace(/^audio:/,'').split(/[/:]/)[0];
   if(key.startsWith('audio:card/common/'))return commonGear[id]||id;
@@ -587,7 +653,9 @@ export async function mountVoice(root){
     for(const b of [browse,zipped,chooseLast])b.disabled=busy||!consent.checked;
     consent.disabled=busy;
     catalogCount.textContent='已匹配 '+active.size+' 条';
-    folderStats.textContent='本机目录 '+mounted.size+' 条 · 原包已核对 '+verifiedCount+' 条 · 按需解码。'+mountIssue;
+    const extra=Array.from(nativeEvents.keys()).filter(k=>active.has(k)).length;
+    folderStats.textContent=mountName+' '+mounted.size+' 条 · 原包已核对 '+verifiedCount+' 条'+
+      (extra?' · 客户端短音 '+extra+'/'+nativeEvents.size:'')+' · 按需解码。'+mountIssue;
     const layers=rows.map((item,i)=>{
       const buttons=[
         button('上移','voice-up',()=>sourceAction(item.id,'up')),
@@ -609,7 +677,8 @@ export async function mountVoice(root){
   }
   const description=part('v-copy',
     tag('p','','可加选 audio 目录或 ZIP。支持 MP3、WAV、Ogg 与 Opus，单条至多 15 秒、2 MiB。'),
-    tag('p','','默认静音，开启后随对局事件播放。浏览器导入优先于本机目录，重新检查目录请到“画面”。'),
+    tag('p','','默认静音，开启后随对局事件播放。浏览器导入优先于'+mountName+'，刷新清单请到“画面”。'),
+    tag('p','','客户端专用音效按文件摘要核对。准备和互动道具音目前仅支持试听。'),
     tag('label','v-consent',consent,'单独导入到此浏览器时，我确认有权使用所选语音与短音效。背景音乐请单独选择。'));
   const manual=tag('details','v-manual',tag('summary','','另外导入到此浏览器'),description,
     part('pack-tools',browse,zipped,chooseLast,stopImport,folder,zip));
@@ -626,7 +695,7 @@ export async function mountVoice(root){
 
 export async function mountIndex(root){
   addStyles();
-  root.textContent='正在读取本机目录…';
+  root.textContent='正在读取'+mountName+'…';
   const [data]=await Promise.all([catalog(), audioReady]);
   if(!root.isConnected)return;
   const source=tag('select','v-select');

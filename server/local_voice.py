@@ -25,6 +25,24 @@ KINDS = {"card", "death", "skill", "system", "win"}
 SUBFOLDERS = {"common", "male", "female"}
 # Local mobile_effect add-on, separate from the frozen upstream blob list.
 MOBILE_EFFECT = frozenset(f"audio:skill/mobile_effect{n}" for n in range(1, 13))
+# Additional user-supplied desktop effects. Names alone do not admit a file.
+# These per-file fingerprints are independent of the locked Git resource index.
+NATIVE_EVENTS = {
+    "audio:system/egg1": (11667, "db163f487efaa01232219c675b74e86852ddec654dcd76112fb7633daa89a0bc"),
+    "audio:system/egg2": (9160, "9d55defa1aa754a7eb6e05329c5840bfb5bc7d89bb49fc82bfac1fd76b3a5e85"),
+    "audio:system/flower1": (30894, "fdbc2a1094da5151253d7d000d3e83a673ead24c65d8c83ba90302dfed01f9af"),
+    "audio:system/flower2": (35491, "9289f26f8ba6cd9fbcfbb1d09e22ec80cf1ddd5ba96aa27a3f7b2e35472992b5"),
+    "audio:system/fly1": (5816, "861f68ec4d59c17c2a28b3e209e372e8a644b71eb245f6183d3d257ceda9b5ec"),
+    "audio:system/fly2": (6652, "741821cd55de3acc9395ca417d49a50b90aedf29b0c3ed905790068dbdaa39ac"),
+    "audio:system/gamestart": (42130, "603269589320f52fd88fdc9f661415cd1584f42059fc8de5e80a90b4eb6839f0"),
+    "audio:system/lose": (27617, "6dc181ca36859246719917d38aa90a307e51eec687c3b40ee7e3012f7511e29a"),
+    "audio:system/ready": (16054, "aaa3c8e0975cb9cc0b88161b7804f6f084a71f7a7ca33fe72a421d18a4eaf2f6"),
+    "audio:system/shoe1": (6949, "8138c317bc4cf6e992b20f9ef8d8db8a3f6cfec2f7832b36b7913da5c9a36d5d"),
+    "audio:system/shoe2": (6181, "a9458a53c9cf6ed998c3792e12d26eb332eec6f125c18a31fec9cc409d8c32c3"),
+    "audio:system/win": (26990, "af13fa377421019215b39a6dcc62c4d8947119550bf25655140c04812efc02ae"),
+    "audio:system/wine1": (56359, "d04bda8573a87be2ad7c1b8e0c688efc3eeb0028b47c62ba9e06f386b2e9b37f"),
+    "audio:system/wine2": (42149, "ce707953159dd84838cd56d8a91903883dc6c2ad29a15bfd493331606426fd19"),
+}
 EXCLUDE = re.compile(r"bgm|music|soundtrack|theme|背景乐|音乐|原声|片头曲|片尾曲")
 LOOPBACK = re.compile(r"(?:127\.0\.0\.1|localhost)(?::[1-9][0-9]{0,4})?")
 
@@ -44,6 +62,26 @@ def allowed(part):
     name = normal(part)
     return (name in {"audio", "sound", "sounds", "voice", "voices", "sfx"}
             or (safe_name(part) and name not in {"image", "images"} and not EXCLUDE.search(name)))
+
+
+def native_candidate(parts):
+    """Return only a candidate. Call native_match before importing or mounting."""
+    if (not 3 <= len(parts) <= 24 or sum(map(len, parts)) + len(parts) > 721
+            or not all(map(allowed, parts))):
+        return None
+    *prefix, audio, group, filename = map(normal, parts)
+    if (audio != "audio" or group != "system" or not filename.endswith(".mp3")
+            or any(p in {"audio", "packages", "mobile_effect"} or p in EXTENSIONS for p in prefix)):
+        return None
+    key = "audio:system/" + filename[:-4]
+    return key if key in NATIVE_EVENTS else None
+
+
+def native_match(key, data):
+    """Pin the exact byte count and content to this event, then validate MP3 framing."""
+    expected = NATIVE_EVENTS.get(key)
+    return bool(expected and len(data) == expected[0]
+                and hashlib.sha256(data).hexdigest() == expected[1] and valid_audio(data, ".mp3"))
 
 
 @lru_cache(maxsize=1)
@@ -318,7 +356,8 @@ class Library:
             self.ignored["link"] += 1
             return
         size = path.lstat().st_size
-        if not 30 <= size <= LIMIT:
+        native = NATIVE_EVENTS.get(key)
+        if not 30 <= size <= LIMIT or (native and size != native[0]):
             self.ignored["invalid"] += 1
             return
         self.scanned += 1
@@ -327,7 +366,8 @@ class Library:
             raise OverflowError("too much audio")
         data = read_local(self.root, path, size)
         ext = path.suffix.lower()
-        if len(data) != size or not valid_audio(data, ext):
+        valid = native_match(key, data) if native else valid_audio(data, ext)
+        if len(data) != size or not valid:
             self.ignored["invalid"] += 1
             return
         digest = hashlib.sha256(data).hexdigest()
@@ -351,10 +391,14 @@ class Library:
                 or self.root.resolve(strict=True) != self.root):
             raise ValueError("invalid package directory")
         for path in self._candidates():
-            match = classify((self.root.name, *path.relative_to(self.root).parts))
+            parts = (self.root.name, *path.relative_to(self.root).parts)
+            match = classify(parts)
             if isinstance(match, str):
-                self.ignored[match] += 1
-                continue
+                key = native_candidate(parts)
+                if key is None:
+                    self.ignored[match] += 1
+                    continue
+                match = (key, (False, 0, False))
             try:
                 self._add(path, *match)
             except (ValueError, OSError, RuntimeError):

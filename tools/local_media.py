@@ -52,7 +52,10 @@ def approved(parts, include_fonts=False):
     if include_fonts and lower[-2] == 'fonts' and lower[-1] in FONTS:
         return 'font', 'font:' + lower[-1], 16 * art.MIB, Path('fonts', FONTS[lower[-1]])
     if ext in art.SUFFIXES:
-        if package and package not in MAIN:
+        if package == 'ol':
+            if lower[here:] != ('packages', 'ol', 'image', 'generals', 'weiguan.jpg'):
+                return
+        elif package and package not in MAIN:
             if package != 'lunarltk-qsgs-ui':
                 return
         result = classify(parts)
@@ -66,9 +69,9 @@ def approved(parts, include_fonts=False):
         if package and package not in MAIN | SHARED:
             return
         result = voice.classify(parts)
-        if isinstance(result, str):
+        key = voice.native_candidate(parts) if isinstance(result, str) else result[0]
+        if not key:
             return
-        key = result[0]
         if package in SHARED:
             # No substitution based on a human-readable name or variant prefix.
             if not key.startswith('audio:skill/') or key in voice.catalog():
@@ -248,7 +251,8 @@ def install(sources, target=BASE, *, include_fonts=False):
                             stats['bounded-png'] += 1
                         inspect_image(data, ext)
                     elif kind == 'voice':
-                        if not voice.valid_audio(data, ext):
+                        valid = voice.native_match(key, data) if key in voice.NATIVE_EVENTS else voice.valid_audio(data, ext)
+                        if not valid:
                             raise ValueError('invalid sound')
                     elif kind == 'font':
                         if not fonts.valid_font(data):

@@ -81,3 +81,27 @@
  .kite-controls .btn{min-height:32px}
  .kite-cell.storm{font-size:18px}
 }
+/* Information about the current action remains separate from selectable cards. */
+.portrait .ordered-target{z-index:3;background:#f4d393;color:#1a2d2c;font:800 16px/1 system-ui;border:1px solid #fff0bc;box-shadow:0 0 0 3px #102d30b8}
+.discard-flag{position:absolute;z-index:2;bottom:22%;right:4%;border:1px solid #ffc794;color:#fff1d5;background:#78291df5;box-shadow:0 2px 6px #45150e73;padding:1px 5px;border-radius:2px;font:600 12px/1.45 system-ui;pointer-events:none}
+.card-wrap:has(.discard-flag) .paper{filter:none;outline:2px solid #e68d64;outline-offset:-2px}
+.action-preview{display:grid;gap:7px;max-width:100%;min-height:0;justify-items:center;position:relative}
+.action-preview .preview-title{display:flex;align-items:center;gap:5px;color:#f1dcaa;background:#0c2429de;border:1px solid #b8a0708a;border-radius:4px;padding:5px 12px;min-height:28px;font-size:13px}
+.action-preview.cost .preview-title{border-color:#d69776;background:#59291eee;color:#ffe3bc}
+.preview-strip{min-width:0;max-width:100%;min-height:0;display:flex;gap:5px;overflow-x:auto;overscroll-behavior:contain;align-items:center}
+.action-preview .preview-face{display:block;padding:0;flex:0 0 auto;--card-h:clamp(74px,13vh,126px);--card-w:calc(var(--card-h)*.72);height:var(--card-h);width:var(--card-w)}
+.preview-face>.paper{height:var(--card-h);width:var(--card-w);box-sizing:border-box}
+.preview-face .paper .card-class{display:none}
+.preview-caption{display:none}
+.preview-list{display:grid;gap:14px}
+.inline-choices .preview-link{white-space:nowrap;min-width:max-content}
+.inline-choices [data-direct-send=true]:enabled{border-color:#dbb677;color:#ffdfa8;background:#423929}
+@media(max-width:620px){.action-preview .preview-face{--card-w:clamp(45px,16.9vw,68px);--card-h:calc(var(--card-w)*1.4)}.preview-strip{gap:3px}.preview-face .card-title{font-size:14px}.action-preview{gap:4px}}
+@media(max-height:625px) and (orientation:portrait),(max-height:485px) and (orientation:landscape){
+  .action-preview{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;overflow:auto}
+  .preview-face .paper{display:none}.action-preview .preview-face{width:auto;height:auto}
+  .preview-caption{display:block;padding:4px 6px;background:#efdfbb;color:#281d18;font-weight:600;font-size:12px;border-radius:2px}
+  .action-preview .preview-title{padding:3px 8px}
+}
+@media(max-width:355px){.operation.active .actions .btn{font-size:12px;padding-inline:4px;min-width:0}}
+

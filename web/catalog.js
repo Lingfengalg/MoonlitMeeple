@@ -35,7 +35,12 @@ function drawing(x,thumbnail=false) {
   else svg=art.cardPicture(x,thumbnail)||art.emblem(x.kingdom ? art.insignia(x) : art.illustration(x));
   const cover=el('div','index-hero',svg);
   cover.dataset.faction=x.kingdom||'牌';
-  const label=!svg.dataset.asset?'回退':svg.dataset.art==='avatar'?'小头像':'';
+  const label=!svg.dataset.asset?'回退':svg.dataset.art==='avatar'?'小头像':
+    svg.dataset.art==='alternate'?'同人物异版':'';
+  if(svg.dataset.art==='alternate'){
+    cover.dataset.alternate=svg.dataset.asset;
+    cover.title=svg.title;
+  }
   if(label)cover.append(el('span','pack-miss',label));
   return cover;
 }
@@ -111,7 +116,8 @@ export function openCatalog(opts={}) {
         el('span','index-brief',x.kingdom ? x.kingdom+' · '+shortPack(x.pack) : x.type)],
         'index-tile',()=>focusItem(x,true),'catalog-item');
       t.dataset.key=x.key;
-      t.setAttribute('aria-label',x.name+' '+shortPack(x.pack));
+      const alt=t.querySelector('img[data-art="alternate"]');
+      t.setAttribute('aria-label',x.name+' '+shortPack(x.pack)+(alt?' · '+alt.alt:''));
       return t;
     });
     if (!tiles.length) tiles.push(el('p','index-empty','没有匹配的条目，试试其他名称或取消筛选。'));

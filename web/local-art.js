@@ -38,6 +38,53 @@ export function markBroken(url) {
   // One image can be used on several cards. Retire the content ID as a unit.
   return true;
 }
+// Display-only links checked against the roster and FreeKill General.trueName.
+// A matching spelling alone never authorizes a new link. Do not insert aliases
+// into the mounted map: reports and the upstream index must count exact IDs.
+const editions=new Map([
+  ['tymou__kongrong',     ['ty__kongrong','孔融']],
+  ['tymou__liubiao',      ['ty_ex__liubiao','界刘表']],
+  ['tymou__menghuo',      ['ty_sp__menghuo','孟获']],
+  ['tymou__weiguan',      ['weiguan','卫瓘']],
+  ['tymou__wutugu',       ['ty__wutugu','兀突骨']],
+  ['tystar__dianwei',     ['tymou__dianwei','谋典韦']],
+  ['tystar__liru',        ['ty_ex__liru','界李儒']],
+  ['tystar__wangyun',     ['ty__wangyun','王允']],
+  ['ty_wei__zhurong',     ['ty_sp__zhurong','祝融']],
+  ['ty_ex__zhangliang',   ['zhangliang','张梁']],
+  ['m_shi__chenjiao',     ['chenjiao','陈矫']],
+  ['m_shi__gaoxiang',     ['gaoxiang','高翔']],
+  ['m_shi__wenchou',      ['tystar__wenchou','星文丑']],
+  ['m_shi__yanliang',     ['tystar__yanliang','星颜良']],
+  ['m_shi__zhangren',     ['ty__zhangren','张任']],
+  ['m_battlefield__lukang', ['wm__lukang','武陆抗']],
+  ['m_battlefield__wangjun',['ty__wangjun','王濬']],
+  ['m_battlefield__yanghu', ['ty__yanghu','羊祜']]
+]);
+
+// Resolve in memory before creating an image. A missing target never causes a
+// network probe and a new exact image wins as soon as the user updates a pack.
+export function portraitSource(key,has,small=false) {
+  if(!key?.startsWith('general:'))return null;
+  const id=key.slice(8), icon='avatar:'+id;
+  if(small&&has(icon))return {key:icon,art:'avatar'};
+  if(has(key))return {key,art:'picture'};
+  if(!small&&has(icon))return {key:icon,art:'avatar'};
+  const other=editions.get(id);
+  if(!other)return null;
+  const source='general:'+other[0];
+  return has(source)?{key:source,art:'alternate',name:other[1]}:null;
+}
+
+export function portraitCoverage(heroes,has) {
+  const counts={picture:0,avatar:0,alternate:0,fallback:0};
+  for(const hero of heroes){
+    const match=portraitSource('general:'+hero.key,has);
+    counts[match?.art||'fallback']++;
+  }
+  return counts;
+}
+
 export function mountStats() {
   let count=0,verified=0;
   for(const item of images.values())if(!broken.has(item.url)){count++;if(item.verified)verified++;}

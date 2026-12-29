@@ -136,7 +136,14 @@ async function imageCheck(p,selector,key,allowFallback=true) {
     assert(['原包已核对','本机目录'].includes(data.origin));
   }else if(allowFallback) {
     const kind=await item.getAttribute('data-art');
-    assert(['avatar','fallback'].includes(kind),'Unknown fallback '+kind);
+    assert(['avatar','alternate','fallback'].includes(kind),'Unknown fallback '+kind);
+    if(kind==='alternate'){
+      const data=await item.evaluate(async el=>{await el.decode();return {...el.dataset,url:el.src};});
+      assert.equal(data.requestedAsset,key);
+      assert.notEqual(data.asset,key);
+      assert(index.images[data.asset] && p.images.has(index.images[data.asset]));
+      assert.equal(data.url,base+'/_local/art/'+index.images[data.asset]);
+    }
   }
 }
 async function shot(p,name) {

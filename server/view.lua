@@ -86,6 +86,33 @@ local function cards(ids,req)
   end
   return t
 end
+-- Only the public equipment and judging areas have an installed face.
+-- The physical ID, suit and rank remain the target of native card selection,
+-- even for a virtual equip or a converted delayed trick (e.g. Guose).
+local function publicZone(p,area,req)
+  local result={}
+  for _,id in ipairs(p:getCardIds(area)) do
+    local item=H.card(id,req)
+    if item then
+      local face=p:getVirtualEquip(id) or Fk:getCardById(id)
+      if face.name~=item.key then
+        item.printedName=item.name
+        item.key=face.name
+        item.name=label(face.name)
+        item.type=card_type[face.type] or "衍生"
+        item.desc=H.desc(face.name)
+      end
+      item.subtype=face:getSubtypeString()
+      -- A weapon's printed range is not the player's modified attack range.
+      -- Do not run dynamic skill callbacks or infer hidden modifiers here.
+      if face.sub_type==Card.SubtypeWeapon and not face.dynamicAttackRange and type(face.attack_range)=="number" then
+        item.weaponRange=face.attack_range
+      end
+      result[#result+1]=item
+    end
+  end
+  return result
+end
 local function publicMarks(p)
   local list={}
   for _,key in ipairs(p:getMarkNames()) do
@@ -196,7 +223,8 @@ local function player(p,me,req,index)
     ai=p.serverplayer:getState()==fk.Player_Robot,online=true,general=general,
     hp=p.hp,maxHp=p.maxHp,shield=p.shield or 0,handCount=#p:getCardIds("h"),
     dead=not not p.dead,dying=not not p.dying,linked=not not p.chained,flipped=p.faceup==false,
-    skills=skills,marks=publicMarks(p),piles=visiblePiles(p,me),equip=cards(p:getCardIds("e")),judge=cards(p:getCardIds("j")),stats=stats},
+    skills=skills,marks=publicMarks(p),piles=visiblePiles(p,me),
+    equip=publicZone(p,"e",mine and req or nil),judge=publicZone(p,"j"),stats=stats},
     H.item(req,"Photo",p.id))
 end
 -- The native layer delivers to controllers individually. A private GameLog
@@ -417,12 +445,48 @@ function H.notify(id,cmd,raw,count)
     if not ok then H.note("log",tostring(err)) end
   end
 end
+-- The native handler can show faces which cannot be clicked. Only these two
+-- requests have audited display semantics. Never expose a general pile, the
+-- contents of a hidden zone, or the request's unfiltered extra_data.
+local function skillPreview(req,me,hand)
+  local h=req.handler
+  if req.player~=me or not h or type(h.visible_pile)~="table" then return end
+  if req.cmd=="PlayCard" and h.skill_name=="ty__zhouxi" then
+    local faces={}
+    for _,c in ipairs(hand) do
+      if table.contains(h.visible_pile,c.id) then
+        c.willDiscard=true
+        faces[#faces+1]=H.card(c.id)
+      end
+    end
+    if #faces>0 then return {kind="discard",title="骤袭 · 将弃置",cards=faces} end
+  elseif req.cmd=="AskForUseActiveSkill" and h.skill_name=="mobile__runwei_active" then
+    -- Runwei first calls room:showCards, then rechecks which of those cards
+    -- remain. They are still in DrawPile and ordinary cardVisible is false.
+    local d=req.data or {}
+    local data=d[4]
+    if d[1]~=h.skill_name or not data or data.skillName~="mobile__runwei"
+        or type(data.expand_pile)~="table" or #data.expand_pile>5 then return end
+    local expanded=h.expanded_piles and h.expanded_piles._extra or {}
+    local shown={}
+    for _,cid in ipairs(data.expand_pile) do
+      if type(cid)=="number" and table.contains(h.visible_pile,cid) and
+          table.contains(expanded,cid) and H.item(req,"CardItem",cid) and
+          H.room:getCardArea(cid)==Card.DrawPile then
+        table.insertIfNeed(shown,cid)
+      end
+    end
+    if #shown>0 then return {kind="show",title="润微 · 展示牌",cards=cards(shown)} end
+  end
+end
 local function snapshot(id)
   H.enter(id)
   local room,me=H.room,Self
   local req=H.pending[id]
   local ask=H.requestView(req)
   local hand=me:getCardIds("h")
+  local handView=cards(hand,req)
+  if ask and not ask.fallback then ask.preview=skillPreview(req,me,handView) end
   local extra={}
   if req and req.handler then
     for cid,item in pairs(req.handler.scene:getAllItems("CardItem")) do
@@ -434,7 +498,15 @@ local function snapshot(id)
     table.sort(extra)
   end
   local list={}
-  for i,p in ipairs(room.players) do table.insert(list,player(p,me,req,i)) end
+  local targets=req and req.handler and req.handler.selected_targets
+  for i,p in ipairs(room.players) do
+    local row=player(p,me,req,i)
+    if row.selected and targets then
+      local order=table.indexOf(targets,p.id)
+      if order>0 then row.targetOrder=order end
+    end
+    list[i]=row
+  end
   local turn=room.current
   local phase=turn and phases[turn.phase] or "选将"
   if (room:getBanner("RoundCount") or 0)==0 then phase="选将" end
@@ -442,7 +514,7 @@ local function snapshot(id)
   local view=stream(id)
   return json.encode({stage=H.over and "over" or "game",turn=turn and turn.id or 0,
     me=id,round=room:getBanner("RoundCount") or 0,phase=phase,players=list,
-    hand=cards(hand,req),extraCards=cards(extra,req),deck=#room.draw_pile,discard=#room.discard_pile,
+    hand=handView,extraCards=cards(extra,req),deck=#room.draw_pile,discard=#room.discard_pile,
     log=view.log,cues=view.cues,request=ask,winners=H.winners,["table"]=view.cards})
 end
 function H.snapshot(id)

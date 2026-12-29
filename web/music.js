@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Only explicitly selected local files enter this library. No URL field,
+// Only files explicitly selected on the local device enter the library. No URL field,
 // archive scan, network stream, media in game packets or full-track decoding.
 const MiB=1024*1024, MAX_FILE=64*MiB, MAX_TOTAL=256*MiB, MAX_COUNT=48;
 const formats={mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',opus:'audio/ogg',m4a:'audio/mp4',flac:'audio/flac'};
@@ -186,6 +186,19 @@ function createPlayer(){
   input.type='file';input.multiple=true;input.hidden=true;
   input.accept=Object.keys(formats).map(ext=>'.'+ext).join(',');
   const add=control('add','选择本机音乐',()=>input.click(),'primary');
+  const native=control('desktop','载入客户端音乐',async()=>{
+    if(busy || native.disabled)return;
+    native.disabled=true;
+    try{
+      const response=await fetch('/_local/desktop-track',{headers:{'X-Moonlit-Desktop':'1'},
+        cache:'no-store',mode:'same-origin',credentials:'omit',redirect:'error'});
+      if(!response.ok || response.headers.get('content-type')!=='audio/mpeg')throw Error('missing track');
+      const file=new File([await response.blob()],'新月杀 · 本机音乐.mp3',{type:'audio/mpeg'});
+      importFiles([file]);
+    }catch{tell('未找到已关联的本机音乐。可用「选择本机音乐」从客户端的 audio/system 目录载入。',true);}
+    finally{native.disabled=busy || rows.length>=MAX_COUNT;}
+  });
+  native.hidden=location.protocol!=='http:' || !['127.0.0.1','localhost'].includes(location.hostname);
   const clear=control('clear','清空曲库',()=>erase('all'),'danger');
   const list=mark(part('mu-list'),'list');
   const count=mark(element('span','mu-count'),'count');
@@ -230,7 +243,7 @@ function createPlayer(){
     element('p','mu-hint','仅选择你有权使用的本机音频。音乐不会上传，也不会发给其他座位。关闭面板后可继续播放，刷新后需手动播放。'),
     element('p','mu-hint','MP3、WAV、Ogg、Opus、M4A、FLAC。每首最多 64 MiB，共 48 首、256 MiB。实际支持取决于浏览器。'));
   const right=part('mu-right',part('mu-top',element('h3','','本机曲库'),count),
-    part('mu-tools',add,input,clear),status,list);
+    part('mu-tools',add,input,native,clear),status,list);
   const panel=part('mu-layout',left,right);
   function save(){
     try{localStorage.setItem(storeName,JSON.stringify({
@@ -271,7 +284,7 @@ function createPlayer(){
     title.textContent=current?.name||'本机音乐';
     title.title=current?.name||'';
     source.textContent=db?'当前浏览器 · 已连接本机曲库':'仅本页 · 刷新后不保留';
-    add.disabled=busy || rows.length>=MAX_COUNT;
+    add.disabled=native.disabled=busy || rows.length>=MAX_COUNT;
     clear.disabled=busy || !rows.length;
     clear.textContent=ask==='all'?'确认清空':'清空曲库';
     count.textContent=rows.length+' 首 · '+size(total(rows));
@@ -406,6 +419,9 @@ function createPlayer(){
   input.onchange=()=>{
     const files=Array.from(input.files||[]);
     input.value='';
+    importFiles(files);
+  };
+  function importFiles(files){
     if(!files.length)return;
     edit(async()=>{
       const list=[...rows],insert=[];
@@ -435,7 +451,7 @@ function createPlayer(){
       const rejected=files.length-insert.length;
       tell('已加入 '+insert.length+' 首'+(rejected?' · 跳过 '+rejected+' 首（'+(why||'超出数量限制')+'）':''),!!rejected);
     });
-  };
+  }
   async function init(){
     try{
       db=await openLibrary();

@@ -80,7 +80,7 @@ function phaseRail(s) {
 }
 function head(s, valid) {
   const entry = s.stage === 'lobby', atTable = ['game','over'].includes(s.stage);
-  const status = {online:'本机已连接', connecting:'正在连接', offline:'连接已断开'};
+  const status = {online:'已连接', connecting:'正在连接', offline:'连接已断开'};
   return n('header', 'masthead',
     div('brand-lock', brand(), n(entry ? 'span' : 'h1', 'wordmark', '江月'),
       entry ? n('a','platform-back',{href:'/', 'data-testid':'portal-home', title:'返回桌游大厅'},icon('back'),'大厅') :
@@ -97,8 +97,9 @@ function head(s, valid) {
       atTable && div('motion-tools',
         button('motion','动效','compact','settings',{ title:'牌桌动效、音效与音乐' }),
         button('skip-motion','跳过','compact','',{ title:'跳过本次演出 · Esc', disabled:true })),
+      !entry && button('chat-open','聊天','compact room-chat-launch','',{title:'同桌聊天','aria-label':'房间聊天','aria-expanded':'false'}),
       atTable && button('history', '记录', 'compact history-open', 'history', { title:'查看战报' }),
-      entry && button('resources',packStatus(),'compact pack-open','open',{title:'载入新月杀原包，管理本机图像、音效与音乐'}),
+      entry && button('resources',packStatus(),'compact pack-open','open',{title:'新月杀素材、音效与本机音乐'}),
       entry && button('catalog', '武将图鉴', 'compact', 'history'),
       small('help', '操作说明', 'help'),
       !entry && small('leave', '离开房间', 'leave')));
@@ -131,7 +132,7 @@ function entryScene(s, draft, allow) {
     div('ink-title',
       div('token-line', n('i'), '三国 · 策略卡牌'),
       n('h1', '', '江月', n('small', 'seal', '牌局')),
-      div('title-sub', 'FreeKill Lua · 本机实验版')),
+      div('title-sub', 'FreeKill Lua · 身份对局')),
     n('form', 'hall framed', { 'data-testid':'lobby' },
       div('ribbon', span('ribbon-bar'), icon('compass'), span('ribbon-bar')),
       div('entry-tabs',
@@ -140,7 +141,7 @@ function entryScene(s, draft, allow) {
       div('entry-fields',
         field('昵称', user, 'full'), options),
       n('p', 'entry-note', icon(create ? 'auto' : 'link'),
-        create ? '开局时，未入座的位置由人机补齐。' : '在同一台电脑的另一个浏览器中加入。'),
+        create ? '开局时，未入座的位置由人机补齐。' : '和朋友打开同一网址，输入房主分享的六位房号。'),
       button(create ? 'create' : 'join', create ? '创建房间' : '加入房间', 'primary broad', '',
         { type:'submit', disabled:!allow }, icon('arrow'))));
 }
@@ -200,8 +201,97 @@ function originalButton(button,skill){
   }
   return button;
 }
-const gearPic = (c,judge=false)=>bitmap((judge?'judge:':'equip:')+c.key,'pack-gear') ||
-  (!judge && /马|绝影|赤兔|的卢|大宛|紫骍|爪黄|骅骝|白鹄/.test(c.name)?bitmap('equip:horse','pack-gear'):null);
+// Only public faces projected by the engine are shown. Sorting for display
+// never changes a card ID, Lua selection order or the order of pending tricks.
+const gearKinds = new Map([
+  ['weapon', ['武器','武']], ['armor', ['防具','防']],
+  ['offensive_ride', ['进攻坐骑','攻']], ['defensive_ride', ['防御坐骑','御']],
+  ['treasure', ['宝物','宝']], ['delayed_trick', ['延时锦囊','判']],
+  ['equipment', ['装备','装']],
+]);
+const gearOrder = [...gearKinds.keys()];
+const gearType = c => gearKinds.has(c.subtype) ? c.subtype : 'equipment';
+function wornCards(p) {
+  return [...list(p.equip)].sort((a,b) => gearOrder.indexOf(gearType(a)) - gearOrder.indexOf(gearType(b)));
+}
+function gearMeta(c, judge = false) {
+  const kind = judge ? 'delayed_trick' : gearType(c);
+  const [label, seal] = gearKinds.get(kind);
+  let stat = '', detail = '';
+  if (kind === 'weapon' && Number.isInteger(c.weaponRange) && c.weaponRange >= 0) {
+    stat = '射' + c.weaponRange;
+    detail = '武器射程 ' + c.weaponRange;
+  } else if (kind === 'offensive_ride' || kind === 'defensive_ride') {
+    // The subtype alone does not guarantee a fixed ±1. Match only the
+    // unconditional text printed on the installed core's ride cards.
+    const attack = kind === 'offensive_ride';
+    const rule = attack ? /^装备牌·坐骑坐骑技能：你与其他角色的距离(-[0-9]+)。$/ :
+      /^装备牌·坐骑坐骑技能：其他角色与你的距离(\+[0-9]+)。$/;
+    const fixed = rule.exec(plain(c.desc).replace(/\s+/g, ''));
+    if (fixed) {
+      stat = fixed[1];
+      detail = (attack ? '至他人距离 ' : '他人至你距离 ') + stat;
+    }
+  }
+  const title = [kind === 'weapon' && detail ? '' : label, cardName(c), detail, c.printedName && '原牌 ' + c.printedName].filter(Boolean).join(' · ');
+  return {kind, label, seal, stat, detail, title};
+}
+function gearPic(c, kind) {
+  return bitmap((kind === 'delayed_trick' ? 'judge:' : 'equip:') + c.key, 'pack-gear', null, true)
+    || cardPicture(c, true)
+    || (kind.endsWith('_ride') && bitmap('equip:horse', 'pack-gear', null, true));
+}
+function gearFace(c, meta, compact = false) {
+  return span('gear-face', { 'data-gear-kind':meta.kind, 'aria-hidden':true },
+    span('gear-seal', meta.seal), gearPic(c,meta.kind),
+    span('gear-title', c.name || meta.label),
+    meta.stat && span('gear-stat', meta.stat),
+    !compact && asSuit(c) && span('gear-suit', asSuit(c)));
+}
+function carried(p) {
+  const equipment = wornCards(p), pending = list(p.judge);
+  const total = equipment.length + pending.length;
+  if (!total) return null;
+  const first = equipment[0] || pending[0];
+  const second = equipment.length && pending.length ? pending[0] : equipment[1] || pending[1];
+  const labels = [...equipment.map(c => gearMeta(c).title), ...pending.map(c => gearMeta(c,true).title)];
+  const title = labels.join('；');
+  // Tall seats have a second line. Keep pending judgement visible even if
+  // there are more weapons or mounts than can fit in a compact seat.
+  const mixed = equipment.length > 0 && pending.length > 0;
+  const more = (mixed ? equipment.length : total) - 1;
+  return button('gear-info','','peer-gear' + on(second,'two-lines'),'',{
+    'data-id':p.id, 'data-count':total, 'aria-label':'查看' + playerName(p) + '的装备和判定牌，' + title, title,
+  },
+    span('gear-line', gearFace(first,gearMeta(first,!equipment.length),true),
+      more > 0 && span('gear-more', '+' + more),
+      mixed && span('gear-warning', '判' + (pending.length > 1 ? pending.length : ''))),
+    second && span('gear-line', gearFace(second,gearMeta(second,mixed || !equipment.length),true),
+      total > 2 && span('gear-more', '+' + (total - 2))));
+}
+function judgeCard(c) {
+  const meta = gearMeta(c,true);
+  return button('card-info', '', 'worn judge', '', {
+    'data-id':c.id, 'data-card':c.id, title:meta.title, 'aria-label':'查看判定牌 ' + meta.title,
+  }, gearFace(c,meta));
+}
+function gearCardDetail(c,judge) {
+  const meta = gearMeta(c,judge);
+  const subtitle = [meta.kind === 'weapon' && meta.detail ? '' : meta.label,
+    meta.detail, c.printedName && '原牌 ' + c.printedName].filter(Boolean).join(' · ');
+  return div('gear-item', {'data-gear-kind':meta.kind},
+    detailBlock(cardName(c), plain(c.desc), cardPicture(c,true) || gearPic(c,meta.kind) || illustration(c)),
+    span('gear-property',subtitle));
+}
+function gearDetail(p) {
+  const equipment = wornCards(p), pending = list(p.judge);
+  if (!equipment.length && !pending.length) return null;
+  return div('gear-sheet', { 'data-testid':'gear-sheet' },
+    equipment.length > 0 && n('h3','minor','装备区',span('pile-count',equipment.length + ' 张')),
+    equipment.map(c=>gearCardDetail(c,false)),
+    pending.length > 0 && n('h3','minor judge-heading','判定区',span('pile-count',pending.length + ' 张')),
+    pending.map(c=>gearCardDetail(c,true)));
+}
 function faction(g) {
   const raw = string(g?.kingdom);
   const name = kingdomNames[raw] || raw || '待';
@@ -252,21 +342,22 @@ function privateNotes(p,marks) {
 function actorCard(p, s, allow, self = false, mark) {
   const g = p.general;
   const canTarget = allow && !!s.request && (p.enabled || p.selected);
+  const ordinal = p.selected && Number.isInteger(p.targetOrder) && p.targetOrder > 0 ? p.targetOrder : null;
   const token = string(p.id);
   const active = same(s.turn, p.id);
   const effects = [p.dying && !p.dead && '濒死', p.dead && '阵亡', p.online === false && !p.ai && '离线',
     (p.chained || p.linked) && '连环', (p.faceUp === false || p.flipped) && '翻面', p.shield > 0 && '护甲 ' + p.shield].filter(Boolean);
   const role = roleName(p);
   const guess = mayNote(s,p) && noteLabels.get(mark);
-  const miniCards = [...list(p.equip), ...list(p.judge)];
+  const gear = !self && carried(p);
   const indicators = list(p.marks).length + list(p.piles).length;
   const count = indicators ? '标记和武将牌区共 ' + indicators + ' 项' : '';
   const playerTitle = [nick(p), playerName(p), role, ...effects, count].filter(Boolean).join(' · ');
   return div('actor ' + faction(g).color + on(self, ' self') + on(active,' current') + on(p.dead, ' dead') +
-      on(p.dying,' dying') + on(canTarget,' eligible') + on(p.selected, ' chosen'),
+      on(p.dying,' dying') + on(canTarget,' eligible') + on(p.selected, ' chosen') + on(gear,'outfitted'),
     { 'data-actor':token },
     button('target','', 'portrait', '', {
-      'data-id':token, 'aria-label':'选择目标 ' + playerTitle, disabled:!canTarget, ...sel(p.selected),
+      'data-id':token, 'aria-label':'选择目标 ' + playerTitle + (ordinal ? ' · 第 ' + ordinal + ' 个目标' : ''), disabled:!canTarget, ...sel(p.selected),
     },
       medallion(g,p),
       span('seat-label', p.seat + '席'),
@@ -277,13 +368,12 @@ function actorCard(p, s, allow, self = false, mark) {
       span('identity',
         span('actor-main', n('strong', string(g?.name).length > 4 ? 'long-name' : '', g?.name || '待选将'), effects.length > 0 && n('em','effect',effects.join(' '))),
         span('actor-vitals', vitality(p.hp, p.maxHp, p.dying), span('card-count', bitmap('ui:hand','pack-hand') || icon('cards'), p.handCount ?? 0))),
-      p.selected && span('selected-pin', icon('check'))),
+      p.selected && span('selected-pin' + on(ordinal,'ordered-target'),
+        ordinal ? { 'data-testid':'target-order', title:'第 '+ordinal+' 个目标' } : null, ordinal || icon('check'))),
     button('player-info', '', 'actor-name', '', { title:playerTitle, 'data-id':token, 'aria-label':'查看 ' + playerTitle },
       p.ai && (bitmap('state:robot','pack-small')||icon('auto')), span('nick', nick(p)), self && span('you', '你'),
       indicators ? span('condition-meter', { title:count, 'data-testid':'condition-count' }, indicators) : icon('info')),
-    !self && miniCards.length > 0 && button('player-info', '', 'attachments', '', {
-      'data-id':token, title:miniCards.map(cardName).join(' · '), 'aria-label':'查看装备和判定牌',
-    }, miniCards.map(c => span(list(p.judge).includes(c) ? 'judging' : '', gearPic(c,list(p.judge).includes(c)) || string(c.name).charAt(0)))));
+    gear);
 }
 
 function cardFace(c) {
@@ -305,17 +395,19 @@ function playCard(c, s, allow, zone = 'hand') {
   const id = string(c.id);
   const name = cardName(c);
   const equipment = zone === 'equip';
+  const meta = equipment && gearMeta(c);
   const extra = zone === 'extra';
   const exposed = zone==='hand' && list(playerAt(s,s.me)?.piles).some(group=>
     group.name==='明置手牌' && list(group.cards).some(face=>same(face.id,c.id)));
   return div('card-wrap' + on(c.selected, ' chosen') + on(can,' enabled') + on(equipment, ' equipped') + on(extra, ' extra'),
     { 'data-card':id },
     button(equipment ? 'equip' : extra ? 'extra-card' : 'hand-card', '', equipment ? 'worn' : 'hand-face', '', {
-      'data-id':id, 'aria-label':name, disabled:!can, ...sel(c.selected),
-    }, equipment ? [gearPic(c), span('', asSuit(c)), span('gear-title', c.name)] : cardFace(c)),
+      'data-id':id, 'aria-label':meta ? meta.title : name + (c.willDiscard ? ' · 将弃置' : ''), title:meta && meta.title, disabled:!can, ...sel(c.selected),
+    }, equipment ? gearFace(c,meta) : cardFace(c)),
     extra && span('extra-label', '额外牌'),
+    c.willDiscard && span('discard-flag',{'data-testid':'will-discard'},'将弃'),
     exposed && span('extra-label', {title:'此手牌所有人可见'},'明置'),
-    small('card-info', '查看 ' + name, 'info', { 'data-id':id }));
+    small('card-info', '查看 ' + (meta ? meta.title : name), 'info', { 'data-id':id }));
 }
 function skillsPane(p, s, allow) {
   const skills = pSkills(p);
@@ -335,18 +427,25 @@ function rack(s, allow, order) {
   const p = playerAt(s, s.me);
   if (!p) return div('rack');
   const hand = handOrder(list(s.hand),order);
-  const extra = list(s.extraCards);
-  const equipment = list(p.equip);
+  const equipment = wornCards(p);
   const pending = list(p.judge);
+  // A selectable equip is also included in extraCards for older clients.
+  // Present exactly one action per card while keeping older snapshots usable.
+  const extra = list(s.extraCards).filter(x => !equipment.some(c => same(c.id,x.id) && (c.enabled || c.selected)));
+  const group = equipment.length + pending.length > 1;
+  const counts = [equipment.length && '装' + equipment.length, pending.length && '判' + pending.length].filter(Boolean).join(' ');
   const orderName=orders.find(([key])=>key===order)?.[1];
   return n('section', 'rack', { 'aria-label':'我的手牌和技能' },
     actorCard(p, s, allow, true),
     div('hand-zone',
       div('hand-top',
-        span('caption', icon('cards'), '手牌 ', hand.length),
-        div('gear-row', { 'data-keep':'gear' },
+        span('caption', !group && icon('cards'), '手牌 ', hand.length),
+        group && button('gear-info',counts,'gear-summary' + on(pending.length,'with-judge'),'',{
+          'data-id':p.id, title:'查看全部装备和判定牌', 'aria-label':'查看全部装备和判定牌，' + counts,
+        }),
+        div('gear-row', { 'data-keep':'gear', 'aria-label':'装备和判定牌' },
           equipment.map(c => playCard(c, s, allow, 'equip')),
-          pending.map(c => button('card-info', '判 · ' + c.name, 'worn judge', '', { 'data-id':c.id },gearPic(c,true)))),
+          pending.map(judgeCard)),
         !!hand.length && button('fan',order==='deal'?'理牌':orderName+'序','fan-button','cards',
           {title:'查看所有手牌并调整排序','aria-label':'理牌，当前按'+orderName+'顺序显示'})),
       div('hand-scroll', { 'data-keep':'hand' },
@@ -355,6 +454,18 @@ function rack(s, allow, order) {
     skillsPane(p, s, allow));
 }
 
+// These are read-only previews supplied for this seat. They must never enable a
+// hidden pile, contribute a target or dispatch a card action.
+function actionPreview(preview) {
+  const cards=list(preview?.cards);
+  if(!cards.length)return null;
+  const warning=preview.kind==='discard';
+  return div('action-preview'+on(warning,'cost'),{'data-testid':'action-preview'},
+    button('preview-info',plain(preview.title)+' · '+cards.length+' 张','preview-title','info'),
+    div('preview-strip',{'data-keep':'preview-strip'},cards.map((c,i)=>
+      button('preview-card','','preview-face','',{'data-id':i,'aria-label':'查看 '+cardName(c)},
+        cardFace(c),span('preview-caption',cardName(c))))));
+}
 function battlefield(s, allow, marks) {
   const ordered = [...list(s.players)].sort((a, b) => a.seat - b.seat);
   const me = ordered.findIndex(p => same(p.id, s.me));
@@ -363,14 +474,15 @@ function battlefield(s, allow, marks) {
   const last = list(s.log).slice(-1)[0];
   const turn = playerAt(s, s.turn);
   const recent = table.slice(-5);
+  const preview=actionPreview(s.request?.preview);
   return div('battlefield', { 'data-peers':peers.length },
     div('seats', peers.map(p => actorCard(p,s,allow,false,marks.get(string(p.id))))),
     div('play-area',
       div('table-mark', { 'aria-hidden':true }, span('orb'), span('dial'), n('i'), n('b')),
-      recent.length ? div('table-cards', { 'aria-label':'处理区' },
+      preview || (recent.length ? div('table-cards', { 'aria-label':'处理区' },
         recent.map(c => button('card-info','','played','',{ 'data-id':c.id, 'aria-label':'查看 ' + cardName(c) },cardFace(c)))) :
-        div('turn-label', span('', turn ? '行动中' : '本局玩法'), n('strong','', turn ? playerName(turn) : modeName(s))),
-      last && button('history', plain(last), 'last-log', 'history')));
+        div('turn-label', span('', turn ? '行动中' : '本局玩法'), n('strong','', turn ? playerName(turn) : modeName(s)))),
+      !preview && last && button('history', plain(last), 'last-log', 'history')));
 }
 
 function choiceType(c) {
@@ -381,6 +493,7 @@ function choiceButton(c, allow) {
   const g = c.general;
   const label = g?.name || c.name || (c.card && cardName(c.card)) || keyOf(c);
   const attrs = { 'data-id':keyOf(c), disabled:!allow || c.enabled === false, ...sel(c.selected), 'aria-label':label };
+  if(c.directSend) Object.assign(attrs,{'data-direct-send':'true','aria-label':label+' · 点选即提交', title:'点选即提交'});
   const order = c.selected && c.order != null ? span('order', c.order) : null;
   const chosen = on(c.selected,' chosen');
   const peek = small('choice-info', '查看 ' + label, 'info', { 'data-id':keyOf(c) });
@@ -410,12 +523,13 @@ function generalDetail(g) {
     gSkills(g).map(skill => detailBlock(skill.name, skillText(skill),skillPic(skill))));
 }
 function cardDetail(c) {
+  if (gearKinds.has(c.subtype)) return gearCardDetail(c,c.subtype === 'delayed_trick');
   return detailBlock(cardName(c), [c.type, plain(c.desc)].filter(Boolean).join(' · '), cardPicture(c)||illustration(c));
 }
 function choiceDetail(c) {
   if (c.general) return generalDetail(c.general);
   if (c.card) return c.desc ? div('zone-detail', span('fine', plain(c.desc)),cardDetail(c.card)) : cardDetail(c.card);
-  return detailBlock(c.name || keyOf(c), c.desc || '请选择后确认。');
+  return detailBlock(c.name || keyOf(c), c.directSend ? '点选后立即提交，无需再确认。' : c.desc || '请选择后确认。');
 }
 // Pile visibility is determined by the viewer-specific server projection.
 function pileDetail(pile) {
@@ -436,12 +550,9 @@ function playerDetail(p) {
     list(p.marks).length > 0 && div('status-marks', { 'data-testid':'player-marks', 'aria-label':'角色标记' },
       list(p.marks).map(mark => span('status-mark', n('b','',plain(mark.name)),
         mark.value != null && string(mark.value) !== '' && span('',plain(mark.value))))),
+    gearDetail(p),
     list(p.piles).map(pileDetail),
-    pSkills(p).map(skill => detailBlock(skill.name, skillText(skill),skillPic(skill))),
-    list(p.equip).length > 0 && n('h3', 'minor', '装备区'),
-    list(p.equip).map(cardDetail),
-    list(p.judge).length > 0 && n('h3', 'minor', '判定区'),
-    list(p.judge).map(cardDetail));
+    pSkills(p).map(skill => detailBlock(skill.name, skillText(skill),skillPic(skill))));
 }
 
 function logView(s) {
@@ -454,7 +565,7 @@ function initialDetail(s) {
   const p = playerAt(s, s.me);
   const skill = pSkills(p).find(sk => sk.selected);
   const chosen = list(s.request?.choices).find(c => c.selected);
-  const card = [...list(s.hand), ...list(s.extraCards), ...list(p?.equip)].find(c => c.selected);
+  const card = [...list(s.hand), ...list(p?.equip), ...list(s.extraCards)].find(c => c.selected);
   if (chosen) return choiceDetail(chosen);
   if (skill) return detailBlock(skill.name, skillText(skill),skillPic(skill));
   if (card) return cardDetail(card);
@@ -618,6 +729,14 @@ function choiceCount(r) {
   return span('choice-count', amount, ' / ', r.max);
 }
 function commandPrompt(r) {
+  if (list(r.inline).some(item=>item.directSend)) {
+    const enabled = r.inline.some(item=>item.directSend && item.enabled);
+    const hint = r.preview?.kind==='show'
+      ? (enabled ? '点颜色即送出。' : '先选角色，再点颜色送出。')
+      : '点选即提交。';
+    return hint + (r.prompt ? ' '+plain(r.prompt) : '');
+  }
+  if (r.preview?.kind==='discard') return '确定后弃置 '+list(r.preview.cards).length+' 张标记牌。 '+plain(r.prompt);
   if (r.prompt) return plain(r.prompt);
   if (r.command === 'PlayCard') return '选择手牌或技能，再选择目标。';
   if (r.command === 'AskForGeneral') return '请选择武将。';
@@ -637,7 +756,9 @@ function operation(s, allow, looking) {
   const selected = list(r.choices).some(c => c.selected);
   const arranging = list(r.arrange).length > 0;
   return div('operation active', { 'data-request':r.id, 'data-command':r.command },
-    row.length > 0 && div('inline-choices', { 'data-keep':'choices' }, row.map(c => choiceButton(c, allow))),
+    row.length > 0 && div('inline-choices', { 'data-keep':'choices' },
+      row.map(c => choiceButton(c, allow)),
+      r.preview?.cards?.length > 0 && button('preview-info','查看 '+r.preview.cards.length+' 张','compact preview-link','eye')),
     div('prompt', icon('compass'), span('', { 'data-testid':'prompt' }, commandPrompt(r), r.fallback && !string(r.prompt).includes('代我选择') && '　这项询问请点「代我选择」。'),
       choiceCount(r),
       Number.isFinite(r.remainingMs) && span('countdown', { role:'timer', 'aria-live':'off', 'data-testid':'countdown' })),
@@ -688,9 +809,9 @@ function resultScene(s, allow) {
 }
 function helpScene() {
   return div('instructions',
-    step('创建或加入', '各自在同一台电脑的独立浏览器窗口进入本机服务，用六位房号加入。房主开局后，空席由人机补齐。'),
+    step('创建或加入', '玩家各自在浏览器打开同一会馆，用六位房号加入新月杀。房主开局后，空席由人机补齐。'),
     step('1v2 大乱斗', '地主选 3 个技能，农民各选 2 个技能。肖像只代表座位。'),
-    step('本机资源', '在建房页打开本机资源，可检查本机目录或导入授权图片。点角色详情和图鉴里的图片可放大。缺图时保留江月回退图。'),
+    step(packStatus(), '在建房页检查资源或导入授权图片。点角色详情和图鉴中的图片可放大。标为「异版」的是同人物其他版本，找不到可靠图片时显示回退图。'),
     step('选择武将', '点击武将查看技能，选中后点确定。身份局可在建房时选择自由点将，再从图鉴挑选。能指定势力时，选将牌下方会显示势力选项。'),
     step('出牌与响应', '先选亮起的牌或技能，再依提示选择目标，最后点确定。可用鼠标拖牌，或在手机上向上拖牌到角色。引擎判定可选目标后仍需点确定。点击选中项可撤选。点击结束出牌进入后续阶段。'),
     step('理牌与长按', '点「理牌」放大手牌，按类别、花色或点数整理。横滑保留滚动，长按手牌、武将和技能可以看详情。排序和身份猜测都只保留到本局结束。'),
@@ -699,7 +820,7 @@ function helpScene() {
     step('排列卡牌', '观星等询问中，先点区域名，再点亮起的牌移入该区。可排序时，点本区的牌可将它移到末尾。满足各区数量要求后确认。'),
     step('身份猜测', '在身份局点其他玩家的昵称，标记你猜测的身份。标记只在这个页面显示，刷新或开新局时清除。'),
     step('代我选择', '只处理当前一次询问，请留意后续提示。'),
-    step('本机实验版', '采用 FreeKill Lua 规则，十周年、手杀均为实验性选项。混选支持两个扩展的已接入武将。声音默认关闭，仅供本机测试。'));
+    step('规则与提示', '采用 FreeKill Lua 规则，十周年、手杀均为实验性选项。混选支持两个扩展的已接入武将。声音默认关闭，可在音效面板开启。'));
 }
 
 // Only pointer geometry is drawn here. A hovered portrait does not imply eligibility.
@@ -755,7 +876,7 @@ function mount(root, send) {
   const ready = () => link === 'online';
   const myself = () => playerAt(s,s.me);
   const choices = () => [...list(s.request?.choices), ...list(s.request?.inline)];
-  const cards = () => [...list(s.hand), ...list(s.extraCards), ...list(s.table), ...list(myself()?.equip), ...list(myself()?.judge)];
+  const cards = () => [...list(s.hand), ...list(myself()?.equip), ...list(myself()?.judge), ...list(s.extraCards), ...list(s.table)];
   const match = (items, id) => items.find(x => same(keyOf(x), id));
   const byCard = id => cards().find(c => same(c.id,id));
 
@@ -774,7 +895,7 @@ function mount(root, send) {
     notice(message || '操作未完成，请重试。');
   }
   function dispatch(data) {
-    if (!ready()) return error('尚未连接到本机服务。');
+    if (!ready()) return error('尚未连接到牌桌。');
     if (pending) return;
     pending = true;
     root.setAttribute('aria-busy','true');
@@ -892,6 +1013,14 @@ function mount(root, send) {
             disabled:!(ready()&&!pending&&s.request&&(c.enabled||c.selected)),...sel(c.selected)},cardFace(c)),
           button('card-info','详情','fan-info','info',{'data-id':c.id,'aria-label':'查看 '+cardName(c)})))) )];
     }
+    if (action === 'preview-info' && s.request?.preview) {
+      const set=s.request.preview;
+      return [plain(set.title),div('preview-list',list(set.cards).map(cardDetail))];
+    }
+    if (action === 'preview-card') {
+      const c=list(s.request?.preview?.cards)[Number(id)];
+      if (c) return ['卡牌详情',cardDetail(c)];
+    }
     if (action === 'card-info') {
       const c = byCard(id);
       if (c) return ['卡牌详情', cardDetail(c)];
@@ -903,6 +1032,11 @@ function mount(root, send) {
     if (action === 'skill-info') {
       const skill = match(pSkills(myself()),id);
       if (skill) return ['技能详情', detailBlock(skill.name, skillText(skill),skillPic(skill))];
+    }
+    if (action === 'gear-info') {
+      const p = playerAt(s,id);
+      const body = p && gearDetail(p);
+      if (body) return [playerName(p) + ' · 装备与判定', body];
     }
     if (action === 'player-info') {
       const p = playerAt(s,id);
@@ -1007,9 +1141,9 @@ function mount(root, send) {
       s.stage === 'room' ? waitingScene(s,ready()) : gameScene(s,ready(),looking,marks,handSort);
     stage.replaceChildren(...[head(s,link),scene,
       ['lobby','room'].includes(s.stage) && n('footer', 'foot',
-        span('', '仅限本机'), span('foot-glyph'), span('', '声音由本机管理')),
+        span('', '凭房号加入'), span('foot-glyph'), span('', '声音由本机管理')),
       link !== 'online' && s.stage !== 'lobby' && div('link-alert', { role:'status' },
-        link === 'connecting' ? '正在连接本机服务…' : '本机连接已断开，等待重连。')].filter(Boolean));
+        link === 'connecting' ? '正在连接牌桌…' : '连接已断开，等待重连。')].filter(Boolean));
     updateClock();
     restore();
     syncPicker();

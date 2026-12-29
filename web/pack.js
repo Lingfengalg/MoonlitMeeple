@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Explicit browser imports override the owner's local, read-only art directory.
-import {readMount,mergeMount,markBroken,mountStats} from './local-art.js';
+import {readMount,mergeMount,markBroken,mountStats,portraitSource,portraitCoverage} from './local-art.js';
 
 
 const MiB = 1024*1024;
@@ -353,7 +353,9 @@ export const frames=name=>{
 };
 export const packInfo = ()=>packs.map(({id,name,enabled,entries})=>({id,name,enabled,images:entries.length}));
 export const packKey = (kind,who)=>who?.key?kind+':'+lower(who.key):byName.get(kind+':'+lower(who?.name))||'';
-export const packStatus = ()=>'本机资源';
+const hosted=typeof location!=='undefined' && location.protocol==='https:';
+const mountedLabel=hosted?'会馆目录':'本机目录';
+export const packStatus = ()=>hosted?'会馆资源':'本机资源';
 let repaintPending=false;
 function rejectedImage(img,url) {
   img.hidden=true;
@@ -363,7 +365,7 @@ function rejectedImage(img,url) {
 }
 export const originOf=key=>{
   const item=active.get(lower(key));
-  return !item?'':item.mounted?(item.verified?'原包已核对':'本机目录'):'浏览器导入';
+  return !item?'':item.mounted?(item.verified?'原包已核对':mountedLabel):'浏览器导入';
 };
 export function bitmap(key,cls='',fallback=null,thumbnail=false){
   const url=asset(key);
@@ -377,6 +379,23 @@ export function bitmap(key,cls='',fallback=null,thumbnail=false){
   if(thumbnail||cls.includes('pack-thumb')){img.loading='lazy';img.fetchPriority='low';}
   img.addEventListener('error',()=>rejectedImage(img,url),{once:true});
   img.src=url;
+  return img;
+}
+
+// Keep data-asset tied to bytes. data-requested-asset identifies the actual
+// player for display only; the engine and input handlers retain their IDs.
+export function portraitBitmap(key,cls,small=false,thumbnail=false){
+  const source=portraitSource(key,asset,small);
+  if(!source)return null;
+  const img=bitmap(source.key,cls,null,thumbnail);
+  if(source.art==='alternate'){
+    img.dataset.art=source.art;
+    img.dataset.requestedAsset=key;
+    img.dataset.edition=source.name;
+    img.dataset.origin='同人物其他版本 · '+source.name+' · '+img.dataset.origin;
+    img.alt='同人物其他版本 · '+source.name;
+    img.title=img.dataset.origin+' · '+source.key;
+  }
   return img;
 }
 
@@ -542,7 +561,7 @@ export function magnify(image,name) {
     if(!preview||document.getElementById('pack-zoom'))return;
     const viewer=tag('dialog','pack-zoom');viewer.id='pack-zoom';
     viewer.setAttribute('aria-label',name+'大图');
-    const caption=tag('small','',originOf(key)+' · '+key);
+    const caption=tag('small','',(image.dataset.origin||originOf(key))+' · '+key);
     preview.addEventListener('load',()=>caption.append(' · '+preview.naturalWidth+' × '+preview.naturalHeight),{once:true});
     const close=()=>viewer.close();
     viewer.append(part('pack-line',tag('b','',name),control('关闭',close,'pack-zoom-close')),preview,caption);
@@ -553,8 +572,10 @@ export function magnify(image,name) {
     },{once:true});
     document.body.append(viewer);viewer.showModal();
   },'pack-magnify','pack-magnify');
-  button.setAttribute('aria-label','放大查看'+name);
-  button.title='查看原尺寸 · '+key;
+  const credit=image.dataset.art==='alternate'?image.dataset.origin:'';
+  if(credit)button.dataset.art='alternate';
+  button.setAttribute('aria-label','放大查看'+name+(credit?' · '+credit:''));
+  button.title=(credit?credit+' · ':'')+'查看原尺寸 · '+key;
   return button;
 }
 
@@ -563,12 +584,12 @@ export async function openPacks(initial=0) {
   let categories,members;
   if (document.getElementById('local-packs'))return;
   const popup=tag('dialog','pack-window');
-  popup.id='local-packs'; popup.dataset.testid='pack-dialog';popup.setAttribute('aria-label','本机资源');
+  popup.id='local-packs'; popup.dataset.testid='pack-dialog';popup.setAttribute('aria-label',packStatus());
   const tabs=part('pack-tabs'), pictures=part('pack-panel'), voice=part('pack-voice');
   const index=part('pack-voice pack-index'), music=part('pack-voice pack-music');
   const gallery=part('pack-voice pack-gallery');
   index.hidden=true; voice.hidden=true; music.hidden=true; gallery.hidden=true;
-  const title=part('pack-title',tag('h2','','本机资源'),tabs,
+  const title=part('pack-title',tag('h2','',packStatus()),tabs,
     control('关闭',()=>popup.close(),'pack-close'));
   const toolbar=part('pack-tools'), notice=part('pack-notice',startupIssue);
   notice.setAttribute('role','status');notice.dataset.testid='pack-notice';
@@ -576,11 +597,11 @@ export async function openPacks(initial=0) {
   const overview=part('pack-overview');
   const pools=[['fusion','合并'],['tenyear','十周年'],['mobile','手杀'],['standard','标准']];
   let pool='fusion';
-  const poolMatches=(g)=>!!asset('general:'+g.key);
   const heading=tag('h3','','图像覆盖');
   const details=tag('details','pack-readme',tag('summary','','支持哪些目录？'),
-    tag('p','','将你有权使用的原包目录拖到项目的 import-pack.cmd，再点“重新检查”。本机其他浏览器刷新后可用。单独选目录或 ZIP 只存此浏览器，优先于本机目录。'),
+    tag('p','',hosted?'会馆素材随牌局按需载入。你也可以单独导入授权图片，覆盖只在此浏览器生效，文件不会上传。':'将你有权使用的原包目录拖到项目的 import-pack.cmd，再点“重新检查”。本机其他浏览器刷新后可用。单独选目录或 ZIP 只存此浏览器，优先于本机目录。'),
     tag('p','','选择 resource_pak、单个资源包、packages 或扩展目录。支持原版 image/generals、image/card、image/anim、image/kingdom 及相应子目录，按内部名精确匹配。'),
+    tag('p','','优先使用本武将的主图或头像。缺图时，少数已核对的武将可显示同人物异版图。异版不计入主图覆盖，点开可查看来源。'),
     tag('p','','可用静态 PNG、JPEG、WebP。每张最多 12 MiB、1600 万像素。ZIP 支持储存和 Deflate 压缩，请先解压加密包。手机不支持选目录时请选 ZIP。'),
     tag('p','','在这里仅导入图片。语音和音效请到“音效”沿用刚选的包，背景音乐请到“音乐”单独选文件。包名取自目录或 ZIP，不验证作者与发行渠道。'));
   let tab=0, missing=false, query='', busy=false, ask='', limit=30, operation=null, voiced=false;
@@ -675,27 +696,28 @@ export async function openPacks(initial=0) {
   }
   function drawSources(){
     const stats=mountStats(), {issues}=stats;
+    let totals;
     const poolBox=part('pack-pools',...pools.map(([id,title])=>{
-      const heroes=members.get(id), covered=heroes.filter(poolMatches).length;
+      const heroes=members.get(id), counts=portraitCoverage(heroes,asset), covered=counts.picture;
+      if(pool===id)totals=counts;
       const btn=control([title,tag('b','',covered+' / '+heroes.length)],()=>{
         pool=id; tab=0; q.value=query='';limit=30;redraft();listing.scrollTop=0;
       },'pack-pool-'+id);
       btn.setAttribute('aria-pressed',String(pool===id&&tab===0));
       btn.dataset.covered=covered;btn.dataset.total=heroes.length;
+      btn.dataset.alternate=counts.alternate;btn.dataset.avatar=counts.avatar;btn.dataset.fallback=counts.fallback;
       return btn;
     }));
-    const selected=members.get(pool);
-    const missed=selected.filter(g=>!poolMatches(g));
-    const icons=missed.filter(g=>asset('avatar:'+g.key)).length;
     const summary=part('pack-coverage',tag('h3','','武将主图'),poolBox,
-      tag('p','','主图 '+(selected.length-missed.length)+' · 仅头像 '+icons+' · 回退 '+(missed.length-icons)));
-    const rescan=control('重新检查',()=>run(async()=>{
-      await refreshMount(true);channel?.postMessage('mount');
-      return '本机目录已更新，共 '+mountStats().count+' 张可用图片。语音请在“音效”查看。';
+      tag('p','','精确主图 '+totals.picture+' · 仅头像 '+totals.avatar+
+        ' · 同人物异版 '+totals.alternate+' · 回退 '+totals.fallback));
+    const rescan=control(hosted?'刷新清单':'重新检查',()=>run(async()=>{
+      await refreshMount(!hosted);channel?.postMessage('mount');
+      return mountedLabel+'已更新，共 '+mountStats().count+' 张可用图片。语音请在“音效”查看。';
     }),'pack-rescan');
-    const disk=part('pack-disk',part('pack-line',tag('b','','本机目录'),rescan),
+    const disk=part('pack-disk',part('pack-line',tag('b','',mountedLabel),rescan),
       tag('p','',stats.count?stats.count+' 图 · 与上游内容相同 '+stats.verified+' 图':
-        '尚未加载目录图片。把授权包放入 .local/resource_pak 后重新检查。'));
+        hosted?'会馆未提供图片，可选择自己的授权包。':'尚未加载目录图片。把授权包放入 .local/resource_pak 后重新检查。'));
     const warnings=[['mount','目录异常'],['zip','ZIP 请用上方导入'],['conflict','同键冲突'],['duplicate','重复'],
       ['wrong-extension','扩展不符'],['ambiguous','重名'],['invalid','格式异常'],['unknown','未匹配'],
       ['unreadable','不可读'],['layout','路径不符'],['link','链接已忽略'],['broken','解码失败']];
@@ -709,7 +731,7 @@ export async function openPacks(initial=0) {
       sources.append(tag('p','pack-hint','本浏览器还没有单独导入图片。原包索引只列文件名。'));
       return;
     }
-    sources.append(tag('p','pack-muted','上方的包优先于下方和本机目录。'));
+    sources.append(tag('p','pack-muted','上方的包优先于下方和'+mountedLabel+'。'));
     const nodes=packs.map((p,i)=>{
       const buttons=['raise','lower','toggle','remove'].map((op,j)=>{
         const b=control(['上移','下移',p.enabled?'停用':'启用',ask===p.id?'确认移除':'移除'][j],
@@ -735,12 +757,14 @@ export async function openPacks(initial=0) {
     ratio.textContent=selected.length+' 项';
     const nodes=selected.slice(0,limit).map(([key,name])=>{
       const item=active.get(key);
-      const missingAvatar=key.startsWith('general:')&&asset(key.replace('general:','avatar:'));
-      const status=item?.mounted?originOf(key):item?packs.find(p=>p.id===item.pack)?.name:missingAvatar?'仅小头像':'待补图';
-      const picture=bitmap(key,'pack-thumb')||(missingAvatar&&bitmap(key.replace('general:','avatar:'),'pack-thumb'))||label('pack-no-image','—');
+      const picture=(key.startsWith('general:')?portraitBitmap(key,'pack-thumb'):bitmap(key,'pack-thumb'))||label('pack-no-image','—');
+      const alternate=picture.dataset.art==='alternate';
+      const status=item?.mounted?originOf(key):item?packs.find(p=>p.id===item.pack)?.name:
+        alternate?'异版 · '+picture.dataset.edition:picture.dataset.art==='avatar'?'仅小头像':'待补图';
       const row=part('pack-asset'+(item?' loaded':''),magnify(picture,name),part('',tag('b','',name),tag('small','',key)),
         label('pack-origin',status));
-      if (item)row.title=item.path;
+      if(item)row.title=item.path;
+      if(alternate){row.dataset.alternate=picture.dataset.asset;row.title=picture.title;}
       row.dataset.testid='pack-entry';row.dataset.key=key;
       return row;
     });
@@ -787,7 +811,12 @@ export async function openPacks(initial=0) {
     }finally{opening=false;}
   }
   let indexed=false,musicLoaded=false,hasGallery=false;
+  const sheetHashes=['#resources','#voice','#music','#effects','#index'];
   function selectPane(which){
+    // Keep an explicit shortcut aligned with the selected pane across refresh.
+    if (sheetHashes.includes(location.hash) && sheetHashes[which] && location.hash!==sheetHashes[which]) {
+      history.replaceState(history.state,'',location.pathname+location.search+sheetHashes[which]);
+    }
     pictures.hidden=which!==0;voice.hidden=which!==1;music.hidden=which!==2;gallery.hidden=which!==3;index.hidden=which!==4;
     Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===which)));
     if(which===0)return showPictures();
@@ -825,6 +854,7 @@ export async function openPacks(initial=0) {
   window.addEventListener('jiangyue-art-changed',refresh);
   popup.addEventListener('close',()=>{
     operation?.abort();
+    if(sheetHashes.includes(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
     window.removeEventListener('jiangyue-art-changed',refresh);
     popup.remove();
   },{once:true});

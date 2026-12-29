@@ -81,7 +81,7 @@ def pathcheck(name):
 
 
 REVIEWED = {
-    "requirements-linux.lock":"e73c68d9c419e75f14a7e8a21062fd269e00b00d7981a7452f12ade81a956302",
+    "requirements-linux.lock":"36bd8b0d39416493390d3b22b46fdc3b869513bd90bb3690280a3062018b22f5",
     "docs/showcase.png":"6a6fb1609ab8a8d8e8e91f8993b9eb315679065488c42c3aa07c8cecc26f1633",
     "docs/adwaita-manifest.json":"8177ba00e695cb945939fac518a4480420097f2f6396472c27a2152ccddafadd",
     "docs/mobile-modules.json":"ab65b2d893a3de662be53011ca2f5d2f2278d3dea685b2b51d71df7adf0fc7d8",
@@ -246,6 +246,15 @@ def check_archive(path):
         must_have.update({"CHANGELOG.md", "SECURITY.md", "CONTRIBUTING.md", "docs/hosting.md",
                           "docs/rankings.md", "tools/check_game.py", "server/registry.py", "tests/light.mjs",
                           "tests/test_registry.py", "docs/coverage.md", ".github/PULL_REQUEST_TEMPLATE.md"})
+        must_have.update({
+            "docs/invited-hosting.md","docs/portrait-variants.md","tools/issue_invite.py",
+            "server/account_gate.py","server/account_store.py","server/account_service.py","server/desktop_music.py",
+            "server/room_chat.py","web/room-chat.js","web/room-chat.css","web/equipment.css","web/account.html",
+            "web/account.js","web/account.css","web/account-session.js","tests/portrait-variants.mjs",
+            "tests/test_account_store.py","tests/test_account_gate.py","tests/test_account_service.py",
+            "tests/test_desktop_music.py","tests/test_room_chat.py","tests/test_native_audio.py",
+            "tests/test_skill_actions.py","tests/skill_actions.mjs","tests/equipment.mjs",
+            "tests/owner_media.mjs","tests/room_chat.mjs","tests/player_path.mjs"})
         private = {n for n in must_have if n.startswith(("evidence/","proof/"))}
         private.update({"proof/adapters-test.json","proof/light-test.json","proof/boards-test.json",
                         "evidence/validation.json","proof/freekill-effects.json"})

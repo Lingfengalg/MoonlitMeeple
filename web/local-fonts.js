@@ -15,7 +15,7 @@ function remember(key){
   catch{} // Private windows can still use a face for this page.
 }
 function get(resource,signal){
-  return fetch(prefix+resource,{mode:'same-origin',redirect:'error',credentials:'omit',cache:resource==='manifest'?'no-store':'default',
+  return fetch(prefix+resource,{mode:'same-origin',redirect:'error',credentials:'same-origin',cache:resource==='manifest'?'no-store':'default',
     headers:{'X-Moonlit-Fonts':'1','X-Moonlit-Cache':'1'},signal});
 }
 async function list(){

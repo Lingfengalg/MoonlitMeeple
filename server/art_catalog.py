@@ -117,6 +117,11 @@ def classify(parts):
         return "layout"
     directory = "/".join(after[:-1])
     name = after[-1].rsplit(".", 1)[0]
+    # One separately named, same-person portrait from a user-owned OL pack.
+    # This is not a new general, a roster hit or an alias for a tenyear ID.
+    if (root[-3:] == ["packages", "ol", "image"] and
+            after == ["generals", "weiguan.jpg"]):
+        return ("general:weiguan", ("resource_pak" not in root, language_rank, False), locale)
     # User-supplied QSGS UI package. Each slot has a distinct key so native
     # button states cannot masquerade as per-skill artwork or as voice assets.
     if "lunarltk-qsgs-ui" in root and after[-1].endswith(".png"):

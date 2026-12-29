@@ -18,7 +18,9 @@ from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 from websockets.extensions.permessage_deflate import ServerPerMessageDeflateFactory
 from .assets import serve_asset
-from . import local_art, local_voice, local_fonts, private_socket
+from .account_gate import AccountGate
+from .room_chat import RoomChat
+from . import local_art, local_voice, local_fonts, private_socket, desktop_music
 from .engine import Engine, BASE, now_us
 from .tables import Tables
 
@@ -73,6 +75,7 @@ class Seat:
     token: str
     ai: bool=False
     gone: float=0
+    account: str=""
 
     def brief(self):
         return dict(id=self.id,seat=self.id,name=self.name,ai=self.ai,
@@ -83,6 +86,7 @@ class Table:
         self.free=free
         self.hub,self.code,self.size,self.pack,self.mode=hub,code,size,pack,mode
         self.seats={}
+        self.chat=RoomChat(code)
         self.host=None
         self.engine=None
         self.tick=None
@@ -97,8 +101,10 @@ class Table:
         require(all(p.name.casefold()!=name.casefold() for p in self.seats.values()),"已有同名玩家，请换一个昵称")
         pid=next(i for i in range(1,self.size+1) if i not in self.seats)
         seat=Seat(pid,name,ws,self,secrets.token_urlsafe(24) if ws else "",not ws)
+        seat.account=getattr(ws,"account_subject","")
         self.seats[pid]=seat
         if ws:
+            self.chat.admit(seat)
             self.hub.tokens[seat.token]=seat
             self.hub.members[ws]=seat
             if self.host is None:self.host=pid
@@ -203,6 +209,7 @@ class Table:
     async def remove(self,seat):
         self.hub.members.pop(seat.ws,None)
         self.hub.tokens.pop(seat.token,None)
+        seat.chat_connection=None
         seat.ws=None
         if self.engine:
             seat.ai=True
@@ -214,6 +221,7 @@ class Table:
             self.stop_timer()
             self.engine=None
             self.hub.rooms.pop(self.code,None)
+            self.chat.recent.clear()
             return
         if self.host==seat.id:
             self.host=next((s.id for s in humans if s.ws),humans[0].id)
@@ -268,6 +276,8 @@ class Hub:
         self.port,self.seed,self.timeout,self.pace=port,seed,timeout,pace
         self.rooms,self.tokens,self.members={},{},{}
         self.clients=set()
+        self.account_gate=None
+        self.desktop_music=False
         self.art=local_art.Library()
         self.voice=local_voice.Library()
         self.fonts=local_fonts.Library()
@@ -310,6 +320,8 @@ class Hub:
                 del request.headers["Sec-WebSocket-Extensions"]
             return None
         if request.headers.get_all("Upgrade"):return response(403)
+        if path==desktop_music.ROUTE and self.desktop_music:
+            return desktop_music.response(request,response)
         if path.startswith(local_fonts.PREFIX):
             return self.fonts.response(path[len(local_fonts.PREFIX):],request,response)
         if path.startswith(local_voice.PREFIX):
@@ -343,7 +355,8 @@ class Hub:
         if action=="resume":
             token=msg.get("token")
             seat=self.tokens.get(token) if type(token) is str else None
-            require(seat is not None,"房间已结束或重连时间已过")
+            require(seat is not None and seat.account==getattr(ws,"account_subject",""),
+                    "房间已结束或重连时间已过")
             room=seat.room
             async with room.lock:
                 require(seat.ws is None and self.tokens.get(token) is seat,"座位已由另一个标签页连接")
@@ -376,10 +389,25 @@ class Hub:
             await send(ws,packet("session",token=seat.token))
             await room.broadcast()
 
+    async def room_message(self,ws,platform,msg):
+        seat=(self.tables.seated if platform else self.members).get(ws)
+        try:
+            if not seat:
+                raise ValueError("请先进入房间。")
+            room=seat.table if platform else seat.room
+            people=room.people() if platform else room.humans()
+            targets,kind,fields=room.chat.route(seat,ws,people,msg)
+        except ValueError as exc:
+            await send(ws,packet("chat_error",message=str(exc)))
+            return
+        payload=packet(kind,**fields)
+        await asyncio.gather(*(send(target,payload) for target in targets))
+
     async def connection(self,ws):
         self.clients.add(ws)
         rate=deque()
         platform=ws.request.path=="/tables"
+        monitor=asyncio.create_task(self.account_gate.watch(ws)) if self.account_gate else None
         try:
             if platform:await self.tables.welcome(ws)
             else:await send(ws,packet("state",state=LOBBY))
@@ -392,22 +420,29 @@ class Hub:
                 rate.append(now)
                 try:
                     require(isinstance(data,str))
+                    msg=json.loads(data)
+                    if type(msg) is dict and msg.get('type') in ('chat','chat_sync'):
+                        await self.room_message(ws,platform,msg)
+                        continue
                     if platform:
-                        msg=json.loads(data)
                         try:await self.tables.dispatch(ws,msg)
                         except ValueError as exc:await send(ws,packet("error",message=str(exc)))
-                    else:await self.dispatch(ws,json.loads(data))
+                    else:await self.dispatch(ws,msg)
                 except Invalid as exc:await send(ws,packet("error",message=str(exc)))
                 except (ValueError,TypeError,RecursionError):await send(ws,packet("error",message="收到无法识别的请求"))
         except ConnectionClosed:pass
         finally:
             self.clients.discard(ws)
+            if monitor:
+                monitor.cancel()
+                await asyncio.gather(monitor,return_exceptions=True)
             if platform:await self.tables.disconnect(ws)
             seat=self.members.pop(ws,None)
             if seat:
                 room=seat.room
                 async with room.lock:
                     if seat.ws is ws:
+                        seat.chat_connection=None
                         seat.ws=None
                         seat.gone=time.monotonic()
                         await room.refresh()
@@ -421,8 +456,13 @@ class Hub:
                     await seat.room.remove(seat)
 
     async def process_request(self,ws,request):
+        if request.path==desktop_music.ROUTE and self.desktop_music:
+            return await asyncio.to_thread(self.http,ws,request)
         if not request.path.startswith((local_art.PREFIX,local_voice.PREFIX,local_fonts.PREFIX)):
-            return self.http(ws,request)
+            response=self.http(ws,request)
+            if response is None and self.account_gate and not await self.account_gate.verify(ws,request):
+                return ws.respond(HTTPStatus.UNAUTHORIZED,"Sign-in required")
+            return response
         # Keep file I/O off the event loop. Authorize the image manifest before a rescan.
         initial=await asyncio.to_thread(self.http,ws,request)
         if (request.path!=local_art.PREFIX+"manifest" or initial.status_code!=200 or
@@ -461,6 +501,9 @@ class Hub:
 
 async def run(args):
     hub=Hub(args.port,args.seed,args.timeout,args.pace,light=args.light)
+    if getattr(args,"account_socket",None):
+        if not getattr(args,"ssh_only",False):raise ValueError("Account checks require the Unix listener")
+        hub.account_gate=AccountGate(args.account_socket,args.account_host,tunnel_until=args.tunnel_until)
     hub.art=local_art.load(args.pack_dir or args.art_dir or local_art.DEFAULT)
     hub.voice=local_voice.load(args.pack_dir or local_voice.DEFAULT)
     hub.fonts=local_fonts.load(args.pack_dir or local_fonts.DEFAULT)
@@ -471,6 +514,7 @@ async def run(args):
     if hub.art.selected or hub.art.ignored:
         print("本机图像",len(hub.art.selected),"项，需核对",sum(hub.art.ignored.values()),"项",flush=True)
     ssh_only=getattr(args,"ssh_only",False)
+    hub.desktop_music=not ssh_only and not args.pack_dir and not args.art_dir
     marker=private_socket.stop_marker(BASE,args.port,ssh_only)
     last=marker.stat().st_mtime_ns if marker.is_file() else None
     async with private_socket.listening(hub,BASE,ssh_only) as socket_path:
@@ -497,11 +541,17 @@ def main():
     cli.add_argument("--timeout",type=int,default=180,help="每次询问的秒数")
     cli.add_argument("--light",action="store_true",help="小型主机，限制为 1 间新月杀、4 间普通桌游和 12 个连接")
     cli.add_argument("--ssh-only",action="store_true",help="Linux 私有实例，仅创建进程专属 Unix 套接字，自动启用轻量模式")
+    cli.add_argument("--account-socket",type=Path,help="配合 --ssh-only，复查已授权的会话")
+    cli.add_argument("--account-host",help="账号入口的主机和端口，不含协议与路径")
+    cli.add_argument("--tunnel-until",type=int,default=0,help="可选，独立 SSH 转发的 Unix 到期时间")
     cli.add_argument("--stop",action="store_true",help="请求本项目的指定端口服务平稳退出")
     args=cli.parse_args()
     if not 1024<=args.port<=65535 or not 10<=args.timeout<=1800 or not 0<=args.pace<=2:
         cli.error("请检查端口、出手时间或速度")
     if args.seed is not None and not 0<=args.seed<2**52:cli.error("种子必须为 0 至 2^52-1")
+    if (bool(args.account_host)!=bool(args.account_socket) or (args.account_socket and not args.ssh_only)
+            or (args.tunnel_until and (not args.account_socket or not 0<args.tunnel_until<=time.time()+86400))):
+        cli.error("账号复查须同时配置私有套接字和 HTTPS 主机，限时隧道最长一天。")
     if args.ssh_only:
         if not private_socket.supported():cli.error("--ssh-only 仅支持 Linux，不会改用 TCP。")
         args.light=True

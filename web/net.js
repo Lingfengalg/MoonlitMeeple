@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A seat is scoped to the tab. The reconnect token is never in a URL.
+import {roomChat} from './room-chat.js';
+import {bindAccount} from './account-session.js';
 import { mount } from './ui.js';
 import {ensureArt} from './pack.js';
 
@@ -19,15 +21,21 @@ let attempt = 0;
 let resuming = false;
 let closed = false;
 let lobby;
+const recheck = bindAccount(() => { closed = true; clearTimeout(timer); socket?.close(); });
+const chat = roomChat(message => {
+  if (socket?.readyState !== WebSocket.OPEN || resuming) return false;
+  socket.send(JSON.stringify(message));
+  return true;
+});
 const ui = mount(document.getElementById('app'), message => {
   if (socket?.readyState !== WebSocket.OPEN || resuming)
-    throw new Error('正在恢复本机连接，请稍候。');
+    throw new Error('正在恢复连接，请稍候。');
   socket.send(JSON.stringify(message));
 });
 function connect() {
   clearTimeout(timer);
   ui.connection('connecting');
-  const ws = socket = new WebSocket('ws://' + location.host + '/ws','moonlit.v1');
+  const ws = socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws','moonlit.v1');
   ws.onopen = () => {
     if (ws !== socket) return;
     attempt = 0;
@@ -38,13 +46,14 @@ function connect() {
   ws.onmessage = e => {
     if (ws !== socket) return;
     const msg = JSON.parse(e.data);
+    if (chat.receive(msg)) return;
     if (msg.type === 'session') remember(msg.token);
     if (msg.type === 'error') {
       if (resuming) {
         remember('');
         resuming = false;
         ui.connection('online');
-        if (lobby) ui.render(lobby);
+        if (lobby) { ui.render(lobby); chat.room(lobby); }
       }
       ui.error(msg.message);
     }
@@ -58,16 +67,21 @@ function connect() {
       ui.connection('online');
       if(msg.state.stage!=='lobby')ensureArt().catch(()=>{});
       ui.render(msg.state);
+      chat.room(msg.state);
     }
   };
-  ws.onclose = () => {
+  ws.onclose = event => {
     if (ws !== socket || closed) return;
+    recheck(event);
+    if (closed) return;
+    chat.offline();
     ui.connection('offline');
     timer = setTimeout(connect, Math.min(8000, 450 * 2 ** Math.min(attempt++, 5)));
   };
 }
 window.addEventListener('pagehide', () => {
   closed = true;
+  chat.offline();
   clearTimeout(timer);
   socket?.close();
 });
