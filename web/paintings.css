@@ -16,7 +16,26 @@
 .regalia .war-figure.pack-portrait { object-fit:cover; object-position:center 32%; inset:0; width:100%; height:100%; }
 .general-choice .regalia .war-figure.pack-portrait { inset:0; width:100%; height:85%; }
 .regalia :is(.pack-portrait,.pack-no-portrait,.pack-plate) + .emblem { display:none; }
-.regalia .pack-no-portrait { opacity:.55; width:68%; left:16%; top:5%; height:58%; }
+.detail-art .war-figure { display:block; width:100%; height:100%; object-fit:contain; }
+:is(.player-detail,.general-detail) > .detail:first-child .detail-art {
+  display:flex; align-items:center; justify-content:center; width:clamp(66px,8vw,112px);
+  height:auto; aspect-ratio:250/292; overflow:hidden; border:1px solid #d8b77361;
+  background:radial-gradient(ellipse at 52% 42%,#5b7269,#10262a 85%);
+}
+.pick-preview .general-detail > .detail:first-child .detail-art { width:62px; }
+.pick-preview .detail-art:has(.pack-small) { display:block; width:22px; height:22px; }
+.index-variants { display:flex; gap:6px; margin-top:5px; }
+.index-variants:empty { display:none; }
+.index-variants img { height:36px; max-width:60px; border:1px solid #c2b79b5c; object-fit:contain; }
+.index-profile .index-credit { margin-top:5px; font-size:12px; color:#a5c6b9; }
+.pack-enabled .general-choice .regalia:has([data-art="fallback"])::after,
+.pack-enabled .general-choice .regalia:has([data-art="avatar"])::after {
+  position:absolute; inset:auto 4px 20% auto; padding:1px 4px; color:#faf1d7;
+  background:#11212ad9; font-size:10px; line-height:1.5; content:"回退";
+}
+.pack-enabled .general-choice .regalia:has([data-art="avatar"])::after { content:"头像"; }
+.detail-art:has(.pack-card) { width:66px; height:95px; }
+.pack-bitmap[hidden] { display:none; }
 .regalia .crest-kingdom:has(.pack-crest), .general-choice .crest-kingdom:has(.pack-crest) { background:none; padding:0; clip-path:none; }
 .pack-crest { width:100%; max-height:32px; object-fit:contain; }
 .pack-role { width:auto; height:1.4em; max-width:3.3em; max-height:28px; }

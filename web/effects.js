@@ -280,13 +280,15 @@ export function createEffects(root, stage, modal, cardFace) {
   // Optional local frame sequences are bounded and tied to the same disposable group.
   // Neither a missing frame nor a decode failure changes a rule or delays a prompt.
   function original(g,cue,state,near,mid,delay) {
-    const skill = list(state.players?.find(p=>p.id===cue.actor)?.skills).find(s=>s.name===cue.title);
+    const matches = list(state.players?.find(p=>p.id===cue.actor)?.skills).filter(s=>s.name===cue.title);
+    const skill = matches.length===1 ? matches[0] : null;
+    const icon = cue.kind==='skill' && skill?.key && asset('skill:'+skill.key.toLowerCase());
     const verdict = cue.verdict || (cue.kind==='verdict' ? cue.title : '');
     const choices = cue.kind==='damage' ? ['damage']
       : cue.kind==='turn' ? ['playing']
       : cue.kind==='skill' ? [
           ...(skill?.key ? ['skill/'+skill.key,skill.key] : []),
-          ...(cue.animation ? ['skillInvoke/'+cue.animation] : []),'skillInvoke/special']
+          ...(icon ? [] : [...(cue.animation ? ['skillInvoke/'+cue.animation] : []),'skillInvoke/special'])]
       : (cue.kind==='play'||cue.kind==='response')&&cue.card?.key ? [cue.card.key]
       : verdict==='有利' ? ['judgegood'] : verdict==='不利' ? ['judgebad'] : [];
     let urls=[],choice='';
@@ -294,7 +296,7 @@ export function createEffects(root, stage, modal, cardFace) {
       const series=frames(id);
       if(series.length){urls=series.slice(0,50);choice=id;break;}
     }
-    const specific = !urls.length && cue.kind==='skill' && skill?.key && asset('skill:'+skill.key.toLowerCase());
+    const specific = !urls.length && icon;
     if(!urls.length && !specific)return;
     const where = cue.kind==='skill'||verdict||cue.kind==='play'||cue.kind==='response' ? mid : near;
     const size = Math.min(260,Math.max(78,where.w*.93),innerWidth*.56);

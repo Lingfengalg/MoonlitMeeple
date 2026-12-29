@@ -4,9 +4,9 @@
 
 ## 先看实际可用的资源
 
-[新月杀资源包说明](https://fkbook-all-in-one.readthedocs.io/zh-cn/latest/for-players/resource.html)描述了原生客户端在本机替换武将图、手牌图的方式及资源包的优先顺序。文档没有提供这些美术作品可被网页客户端再分发的授权清单。社区美化包未提供可核对的逐项来源和授权，未从网盘、群文件或已安装客户端提取。江月浏览器不扫描用户的 `resource_pak` 目录，也不会自动拉取资源。
+[新月杀资源包说明](https://fkbook-all-in-one.readthedocs.io/zh-cn/latest/for-players/resource.html)描述了原生客户端在本机替换武将图、手牌图的方式及资源包的优先顺序。文档没有提供这些美术作品可被网页客户端再分发的授权清单。社区美化包未提供可核对的逐项来源和授权，未从网盘、群文件或已安装客户端提取。江月本机服务只读取[项目私有图片目录或明确指定的文件夹](local-art.md)，浏览器也支持手动选取。两者均不自动从远端拉取资源。
 
-主仓基准为 [FreeKill v0.5.27](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27)，对象 `90a199780781b774025c07bf9446c6a127375f71`。[README](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.27/README.md) 与 [LICENSE](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.27/LICENSE) 对仓库声明 GPLv3。首轮查看公开目录页，表格的数量指当层条目。第二轮在本机按固定 Git 树逐项读取路径和对象 ID，形成[目录索引](pack.md)。对十个通用图标另从 GNOME 核验源文件与许可，详见[图标清单](icons.md)。
+主仓基准为 [FreeKill v0.5.27](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27)，对象 `90a199780781b774025c07bf9446c6a127375f71`。[README](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.27/README.md) 与 [LICENSE](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.27/LICENSE) 对仓库声明 GPLv3。首轮查看公开目录页，表格的数量指当层条目。第二轮在本机按固定 Git 树逐项读取路径和对象 ID，形成[目录索引](pack.md)。对十六个通用图标另从 GNOME 核验源文件与许可，详见[图标清单](icons.md)。
 
 | 目录 | 确认的内容 | 本次处理 |
 |---|---|---|
@@ -15,7 +15,7 @@
 | [军争牌](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27/packages/maneuvering/image/card) | 13 项，含两类子目录 | 同上。 |
 | [框图与牌背](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27/image/card/general) | 30 项 | 使用本地排版、纹样与配色。 |
 | [动画](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27/image/anim) | 11 个子目录，含伤害、技能、判定等 | 用原生网页动画绘制光迹、牌背和印记。未复制帧图。 |
-| [界面图](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27/image) | 另查 `image/photo`、`lobby`、`mark`、`misc`、`button`、`symbolic` 等目录 | 采用十个可溯源的 GNOME 通用操作图标。未采用官方徽记、启动图片和整套图标包。 |
+| [界面图](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27/image) | 另查 `image/photo`、`lobby`、`mark`、`misc`、`button`、`symbolic` 等目录 | 采用十六个可溯源的 GNOME 通用操作图标。未采用官方徽记、启动图片和整套图标包。 |
 | [字体](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.27/fonts) | 三个 TTF 文件 | 无单独的网页嵌入和分发许可凭据，使用系统字体回退。 |
 
 ## 扩展逐包检查

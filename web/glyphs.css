@@ -27,3 +27,26 @@
 @media (max-width:1000px) { .masthead .gn-settings { display:none; } }
 @media (max-width:740px) { .index-filters::before { top:31px; left:21px; } }
 @media (max-height:510px) and (orientation:landscape) { .index-filters::before { top:50%; left:21px; } }
+
+/* FreeKill v0.5.27 symbolic files, verified against Adwaita 46.0.
+   Retain text labels even when masks are unavailable. */
+.pack-control[data-testid="pack-pictures"] { --glyph:url("./view-grid-symbolic.svg"); }
+.pack-control[data-testid="pack-voice"] { --glyph:url("./audio-volume-high-symbolic.svg"); }
+.pack-control[data-testid="pack-index"] { --glyph:url("./view-list-symbolic.svg"); }
+.pack-control[data-testid="pack-rescan"] { --glyph:url("./view-refresh-symbolic.svg"); }
+.pack-control[data-testid="voice-preview"] { --glyph:url("./media-playback-start-symbolic.svg"); }
+.pack-control[data-testid="voice-stop"] { --glyph:url("./media-playback-stop-symbolic.svg"); }
+.pack-layer :is([data-testid="pack-toggle"],[data-testid="voice-toggle"]) {
+  --glyph:url("./view-conceal-symbolic.svg");
+}
+.pack-layer.off :is([data-testid="pack-toggle"],[data-testid="voice-toggle"]) {
+  --glyph:url("./view-reveal-symbolic.svg");
+}
+.pack-control:is([data-testid="pack-pictures"],[data-testid="pack-voice"],[data-testid="pack-index"],
+  [data-testid="pack-rescan"],[data-testid="voice-preview"],[data-testid="voice-stop"],
+  [data-testid="pack-toggle"],[data-testid="voice-toggle"])::before {
+  content:""; width:1em; height:1em; flex:none; background-color:currentColor;
+  -webkit-mask:var(--glyph) center / contain no-repeat;
+  mask:var(--glyph) center / contain no-repeat;
+}
+@media (max-width:500px) { .pack-window .pack-tabs .pack-control::before { display:none; } }

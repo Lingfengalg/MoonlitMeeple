@@ -41,7 +41,7 @@
 |---|---|
 | [千里江山图局部](web/rivers.jpg) | 北宋王希孟（1096–1119）原画。采用 Wikimedia Commons [文件页](https://commons.wikimedia.org/wiki/File:Wang_Ximeng_-_A_Thousand_Li_of_River1.jpg)所列公共领域二维作品复制品 [2011-01-08 版本](https://upload.wikimedia.org/wikipedia/commons/archive/b/b8/20110108002035%21Wang_Ximeng_-_A_Thousand_Li_of_River1.jpg)。原 JPEG 3093 × 630，302,992 字节，原文件无改动。页面以 CSS 裁切、着色并叠加原创船只。 |
 | [古董弹棋盘](web/crokinole.jpg) | Fgingras47 拍摄，2010 年，[Vintage Crokinole](https://commons.wikimedia.org/wiki/File:Vintage_Crokinole.jpg)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。原件 2,037,550 字节，未改动。只在加拿大弹棋的玩法页主动点击时载入。 |
-| `web/*-symbolic.svg` | 十枚通用界面图标由 [GNOME Project](https://www.gnome.org/) 创作。来自 Adwaita 46.0，逐件对照新月杀 v0.5.27，文件完全相同。按 LGPL-3.0-only 使用，保留原 SVG、[许可](docs/adwaita-COPYING_LGPL.txt)、[作者表](docs/adwaita-AUTHORS.txt)和[逐件核对记录](docs/icons.md)。 |
+| `web/*-symbolic.svg` | 十六枚通用界面图标由 [GNOME Project](https://www.gnome.org/) 创作。来自 Adwaita 46.0，逐件对照新月杀 v0.5.27，文件完全相同。按 LGPL-3.0-only 使用，保留原 SVG、[许可](docs/adwaita-COPYING_LGPL.txt)、[作者表](docs/adwaita-AUTHORS.txt)和[逐件核对记录](docs/icons.md)。 |
 | `web/landscape.svg`、`moon.svg`、`warriors.svg`、`symbols.svg`、`art.js`、`atelier.js` | 本项目原创纹样、剪影、器物、棋子、船和牌桌。武将共用可组合造型，字体使用系统回退。页面和事件演出由原创 CSS、Canvas 和 Web Animations 生成。 |
 | `web/roster.js`、`mobile-roster.js` | 从固定的 GPL 规则文件生成武将、牌型、名称与说明。保留原包来源。 |
 | `web/free-resources.json` | 六组上游仓库目录的 7,744 条文件定位信息。清单不包含图像或声音字节。详见[素材核查](docs/materials.md)及[路径说明](docs/pack.md)。 |

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { icon, emblem, insignia, illustration, portrait, facePicture, cardPicture } from './art.js';
-import { packStatus, openPacks, bitmap } from './pack.js';
+import { icon, emblem, insignia, illustration, portrait, cardPicture } from './art.js';
+import { packStatus, openPacks, bitmap, magnify } from './pack.js';
 import { createEffects } from './effects.js';
 import { orders,handOrder,gestureIntent,touchDetails,explicitTouchConfirm } from './phone.js';
 
@@ -176,10 +176,11 @@ function waitingScene(s, allow) {
         amHost && button('start', '开始游戏', 'primary', '', {disabled:!allow}, icon('arrow')))));
 }
 
-const kingdomNames = {wei:'魏',shu:'蜀',wu:'吴',qun:'群',jin:'晋',god:'神',wild:'野'};
+const kingdomNames = {wei:'魏',shu:'蜀',wu:'吴',qun:'群',jin:'晋',god:'神',wild:'野',ghost:'冥',evil:'evil'};
 const kingKey = g=>Object.entries(kingdomNames).find(([k,v])=>g?.kingdom===k||g?.kingdom===v)?.[0]||'unknown';
 const roleKey = role=>({主公:'lord',忠臣:'loyalist',反贼:'rebel',内奸:'renegade',未知:'unknown'}[role]||'');
-const skillPic = sk=>sk?.key && bitmap('skill:'+sk.key,'pack-small');
+const skillPic = sk=>(sk?.key && bitmap('skill:'+sk.key,'pack-small')) ||
+  (switchState(sk) ? bitmap(switchState(sk)==='阴'?'status:switch-yin':'status:switch','pack-small') : null);
 const gearPic = (c,judge=false)=>bitmap((judge?'judge:':'equip:')+c.key,'pack-gear') ||
   (!judge && /马|绝影|赤兔|的卢|大宛|紫骍|爪黄|骅骝|白鹄/.test(c.name)?bitmap('equip:horse','pack-gear'):null);
 function faction(g) {
@@ -198,7 +199,7 @@ function vitality(hp, max, dying, g) {
     span('vitality-number', hp ?? '—', '/', max || '—'));
 }
 function switchState(skill) {
-  return ['阳','阴'].includes(skill.switchState) ? skill.switchState : '';
+  return ['阳','阴'].includes(skill?.switchState) ? skill.switchState : '';
 }
 function skillText(skill) {
   const state = switchState(skill);
@@ -209,7 +210,7 @@ function medallion(g,p) {
   return span('regalia ' + f.color, { 'aria-hidden':true },
     span('crest-rays'), span('crest-halo'),
     g && (bitmap('kingdom:'+kingKey(g)+'-back','pack-plate') || bitmap('photo:'+kingKey(g),'pack-plate')),
-    g ? portrait(g) : bitmap('ui:generalback','pack-plate'),
+    g ? portrait(g) : bitmap('ui:generalback','pack-plate') || bitmap('general:0','pack-plate'),
     emblem(insignia(g)), span('crest-mist'),
     g && bitmap('ui:border','pack-edge'),
     p && (p.chained||p.linked) && bitmap('ui:chain','pack-chain'),
@@ -271,7 +272,7 @@ function cardFace(c) {
   const red=['♥','♦','红桃','方块'].includes(suit);
   const symbol={'♥':'heart','♦':'diamond','♠':'spade','♣':'club',红桃:'heart',方块:'diamond',黑桃:'spade',梅花:'club'}[suit];
   const digit={A:1,J:11,Q:12,K:13}[c.number] || c.number;
-  const art=cardPicture(c) || (!c.key && !c.name ? bitmap('ui:back','pack-card') : null);
+  const art=cardPicture(c) || (!c.key && !c.name ? bitmap('ui:back','pack-card') || bitmap('ui:unknown','pack-card') : null);
   return span('paper' + on(red,'crimson') + on(art,'with-ink'),
     art || span('card-art', emblem(illustration(c))),
     span('pip', n('b','', bitmap('number:'+(red?'red':'black')+'/'+digit,'pack-value') || c.number || ''),
@@ -370,7 +371,7 @@ function choiceButton(c, allow) {
     return div('general-choice ' + f.color + chosen, { 'data-choice':keyOf(c) },
       button(type,'','general','',attrs,
         medallion(g), n('strong','general-name', label), vitality(hits, g.maxHp || hits,false,g),
-        span('general-skills', gSkills(g).map(sk => span('', sk.name))), c.selected && span('selected-pin', icon('check'))),
+        span('general-skills', gSkills(g).map(sk => span('', skillPic(sk),sk.name))), c.selected && span('selected-pin', icon('check'))),
       order, peek);
   }
   if (c.card) {
@@ -382,11 +383,11 @@ function choiceButton(c, allow) {
 }
 
 function detailBlock(title, text, mark) {
-  return div('detail', mark && div('detail-art', mark instanceof Node?mark:emblem(mark)), div('detail-main', n('h3','', title), n('p','', plain(text))));
+  return div('detail', mark && div('detail-art', mark instanceof Node?magnify(mark,title):emblem(mark)), div('detail-main', n('h3','', title), n('p','', plain(text))));
 }
 function generalDetail(g) {
   if (!g) return detailBlock('等待选将', '角色还未确定。');
-  return div('general-detail', detailBlock(g.name, faction(g).name + ' · 体力 ' + (g.hp ?? g.maxHp ?? '—'), facePicture(g,true)||insignia(g)),
+  return div('general-detail', detailBlock(g.name, faction(g).name + ' · 体力 ' + (g.hp ?? g.maxHp ?? '—'), portrait(g)),
     gSkills(g).map(skill => detailBlock(skill.name, skillText(skill),skillPic(skill))));
 }
 function cardDetail(c) {
@@ -412,7 +413,7 @@ function playerDetail(p) {
     detailBlock(playerName(p), [nick(p), roleName(p), p.general && faction(p.general).name,
       '体力 ' + (p.hp ?? '—') + '/' + (p.maxHp ?? '—'), '手牌 ' + (p.handCount ?? 0),
       p.dead && '阵亡', !p.dead && p.dying && '濒死', p.shield > 0 && '护甲 ' + p.shield,
-      (p.chained || p.linked) && '连环', (p.faceUp === false || p.flipped) && '翻面'].filter(Boolean).join(' · '), facePicture(p.general,true)||insignia(p.general)),
+      (p.chained || p.linked) && '连环', (p.faceUp === false || p.flipped) && '翻面'].filter(Boolean).join(' · '), p.general ? portrait(p.general) : insignia()),
     list(p.marks).length > 0 && div('status-marks', { 'data-testid':'player-marks', 'aria-label':'角色标记' },
       list(p.marks).map(mark => span('status-mark', n('b','',plain(mark.name)),
         mark.value != null && string(mark.value) !== '' && span('',plain(mark.value))))),
@@ -526,7 +527,7 @@ function skillCandidate(c,allow) {
   const [owner,...parts] = plain(c.name).split(' · ');
   if (!owner || !parts.length) return item;
   const face = item.querySelector('.btn-label');
-  face.replaceChildren(portrait({name:owner}),n('strong','',parts.join(' · ')),
+  face.replaceChildren(portrait({key:c.ownerKey,name:owner}),n('strong','',parts.join(' · ')),
     span('origin-name',owner));
   item.classList.add('skill-candidate');
   return item;
@@ -670,7 +671,7 @@ function helpScene() {
   return div('instructions',
     step('创建或加入', '各自在同一台电脑的独立浏览器窗口进入本机服务，用六位房号加入。房主开局后，空席由人机补齐。'),
     step('1v2 大乱斗', '地主选 3 个技能，农民各选 2 个技能。肖像只代表座位。'),
-    step('原包', '在建房页面点原包，选择你有权使用的新月杀原包文件夹或图片 ZIP，检查覆盖情况。上方原包优先，未导入时使用原有示意图。'),
+    step('本机资源', '在建房页打开本机资源，可检查本机目录或导入授权图片。点角色详情和图鉴里的图片可放大。缺图时保留江月回退图。'),
     step('选择武将', '点击武将查看技能，选中后点确定。身份局可在建房时选择自由点将，再从图鉴挑选。能指定势力时，选将牌下方会显示势力选项。'),
     step('出牌与响应', '先选亮起的牌或技能，再依提示选择目标，最后点确定。可用鼠标拖牌，或在手机上向上拖牌到角色。引擎判定可选目标后仍需点确定。点击选中项可撤选。点击结束出牌进入后续阶段。'),
     step('理牌与长按', '点「理牌」放大手牌，按类别、花色或点数整理。横滑保留滚动，长按手牌、武将和技能可以看详情。排序和身份猜测都只保留到本局结束。'),

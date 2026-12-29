@@ -2,6 +2,26 @@
 
 0.3.0 的验收平台为 Windows x64、CPython 3.14.7、Lupa 2.9 内的 Lua 5.4、websockets 17.1。浏览器实测采用 Node.js 24.19、Playwright 1.62.1、Chromium 151.0.7922.34。触屏由独立浏览器上下文模拟，没有使用实体手机、异地电脑、外部账号或公网房间。Linux x86-64 的 CPython 3.12 至 3.14 锁文件参照 PyPI 发行包哈希，Windows 的本机测试不覆盖 Linux 运行结果。
 
+## 本机图片复验
+
+[本机资源](local-art.md)的脚本和测试均不读取账号数据。自愿挂载的目录内不能放敏感文件。建议依次执行以下命令，最后一条使用已启动的日常实例和两个临时 Chromium 上下文。两局按顺序选择十周年界郭淮与手杀界步练师，另一席选刘备，后续在 UI 点击「代我选择」。需要现有 Node 与 Playwright 环境，截图始终保存在 `.local/`，不得提交带私人图片的报告和截图。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m tools.local_art --report
+node tests/local_art.mjs 8765
+```
+
+下面的测试使用独立目录里的几何色块，只证明图片链路通过。不要把测试目录放进日常资源包。第一次运行时执行生成命令。第二行在单独窗口中运行，启动后在原窗口执行第三、四行。
+
+```powershell
+.\.venv\Scripts\python.exe -B -c "from pathlib import Path; from runpy import run_path; p=Path('.local/art-fixture-only'); p.mkdir(parents=True,exist_ok=False); run_path('tests/test_local_art.py')['fixture'](p)"
+.\.venv\Scripts\python.exe -B start.py --port 8766 --seed 1234 --pace 0.12 --art-dir .local/art-fixture-only
+node tests/local_art.mjs 8766 --fixture
+.\.venv\Scripts\python.exe -B start.py --port 8766 --stop
+```
+
+浏览器核验独立配置刷新、初始请求量、60 项解码、身份局选将和结算、真实 HTTP 响应与自然尺寸，最后隔离模拟一张无效图像并重新检查。日常实例若已加载个人图片，在测试前应先确认截图可以保留在本机。空目录下的浏览器独立导入回归可用 `node tests/pack.mjs 8765 --private` 运行。
+
 ## 先做离线检查
 
 按 [README](../README.md) 准备虚拟环境。以下 `python` 均指项目的 `.venv` 解释器。在 Windows PowerShell 可直接使用 `.\.venv\Scripts\python.exe`，无需修改执行策略。下列命令从项目根目录运行。不使用 `-O`，测试依赖断言。

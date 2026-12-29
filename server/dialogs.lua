@@ -164,7 +164,9 @@ function H.customDialog(req,d,option,cardOption,genOptions)
   end
   local function skill(g,k)
     if type(k)=="string" and Fk.skills[k] then
-      add(k,skillTitle(g,k),{desc=H.desc(k)})
+      -- Only attach the ID of an already displayed source, never a hidden seat.
+      local owner=type(g)=="string" and Fk.generals[g] and H.label(g)~="" and g or nil
+      add(k,skillTitle(g,k),{desc=H.desc(k),ownerKey=owner})
     end
   end
   local title

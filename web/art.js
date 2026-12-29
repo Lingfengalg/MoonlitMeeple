@@ -154,13 +154,7 @@ export function facePicture(general,small=false) {
 function portrait(general) {
   const art=facePicture(general);
   if(art) return art;
-  // Keep missing pictures distinct from real imports. The previous neutral
-  // cut-paper artwork is only available before enabling any imported layer.
-  if(document.documentElement.classList.contains('pack-enabled')) {
-    const icon=emblem(insignia(general));
-    icon.setAttribute('class','war-figure pack-no-portrait');
-    return icon;
-  }
+  // A partial pack must never downgrade other generals to a single insignia.
   const name = String(general?.name || '');
   if (!name || /暗将|猪猪侠|菲菲公主|小约翰可汗/.test(name)) return emblem('standard');
   const courtName = /女|夫人|皇后|公主|姬|貂蝉|大乔|小乔|甄|氏|卞玥|华裳|王异|夏侯徽|张春华|孙鲁|孙茹|孙寒华|练师|孙尚香|黄月英|吴国太|来莺儿|吕玲绮|关银屏|祝融|张星彩|鲍三娘|赵襄|张琪瑛|马云騄|辛宪英|胡金定|何太后|诸葛果|孙翎鸾|唐姬|王元|曹金玉|张宁|柏灵筠|羊徽瑜|孙尚香|王悦|王桃|冯妤|邓晚棠/;
@@ -173,6 +167,7 @@ function portrait(general) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox','0 0 180 180');
   svg.setAttribute('class','war-figure');
+  svg.dataset.art='fallback';
   svg.setAttribute('aria-hidden','true');
   svg.setAttribute('focusable','false');
   svg.setAttribute('color', ['#ae4c3b','#518776','#9c7239','#5387a2','#824c57','#735893','#9f4438'][index % 7]);

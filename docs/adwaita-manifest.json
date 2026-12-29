@@ -1,5 +1,5 @@
 {
-  "version": "jiangyue-adwaita.2026-12-29.1",
+  "version": "jiangyue-adwaita.2026-12-29.2",
   "attribution": "GNOME Project",
   "attributionLink": "https://www.gnome.org/",
   "license": "LGPL-3.0-only",
@@ -13,7 +13,7 @@
     "repository": "https://github.com/Qsgs-Fans/FreeKill",
     "tag": "v0.5.27",
     "commit": "90a199780781b774025c07bf9446c6a127375f71",
-    "evidence": "git --no-lazy-fetch ls-tree -r, metadata only"
+    "evidence": "git --no-lazy-fetch ls-tree -r, matched to GNOME 46.0. First ten SVGs from GNOME, six further SVGs from matching FreeKill blobs."
   },
   "icons": [
     {
@@ -134,6 +134,78 @@
       "usage": "刷新",
       "freeKillPath": "image/symbolic/actions/view-refresh-symbolic.svg",
       "freeKillBlob": "3248fe7278b1fc82f7d0072a249544d9cb8bbf3f",
+      "modified": false
+    },
+    {
+      "file": "media-playback-start-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/media-playback-start-symbolic.svg",
+      "gitBlob": "4dcac1b73127dc2f68aed85868296cad75334c29",
+      "bytes": 554,
+      "sha256": "6fc069b21b6b14a524afe7d3892da343eb2ca3fb4ef628a15b93826652ea05c0",
+      "source": "https://raw.githubusercontent.com/Qsgs-Fans/FreeKill/90a199780781b774025c07bf9446c6a127375f71/image/symbolic/actions/media-playback-start-symbolic.svg",
+      "usage": "试听",
+      "freeKillPath": "image/symbolic/actions/media-playback-start-symbolic.svg",
+      "freeKillBlob": "4dcac1b73127dc2f68aed85868296cad75334c29",
+      "modified": false
+    },
+    {
+      "file": "media-playback-stop-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/media-playback-stop-symbolic.svg",
+      "gitBlob": "af91dc891fb83b017f2b800cd1f065a358742599",
+      "bytes": 345,
+      "sha256": "de717251084ed2ee64ae328919a4d75ec13dcc620061c67143dab5bb68f0c9df",
+      "source": "https://raw.githubusercontent.com/Qsgs-Fans/FreeKill/90a199780781b774025c07bf9446c6a127375f71/image/symbolic/actions/media-playback-stop-symbolic.svg",
+      "usage": "停止播放",
+      "freeKillPath": "image/symbolic/actions/media-playback-stop-symbolic.svg",
+      "freeKillBlob": "af91dc891fb83b017f2b800cd1f065a358742599",
+      "modified": false
+    },
+    {
+      "file": "view-reveal-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/view-reveal-symbolic.svg",
+      "gitBlob": "41ae3733a535be2cd7ff5376f95e9ff13230e37f",
+      "bytes": 606,
+      "sha256": "a5864e035c230d35ecdfb5ea7ecf48361d883d71fff41e49c989b9c0882405db",
+      "source": "https://raw.githubusercontent.com/Qsgs-Fans/FreeKill/90a199780781b774025c07bf9446c6a127375f71/image/symbolic/actions/view-reveal-symbolic.svg",
+      "usage": "启用图层",
+      "freeKillPath": "image/symbolic/actions/view-reveal-symbolic.svg",
+      "freeKillBlob": "41ae3733a535be2cd7ff5376f95e9ff13230e37f",
+      "modified": false
+    },
+    {
+      "file": "view-conceal-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/view-conceal-symbolic.svg",
+      "gitBlob": "172b73ed3d347519b53cd3227b6e8382f9696a7a",
+      "bytes": 1147,
+      "sha256": "fe2aa2f8565bc4eecba9075781e71714a0ede89cfd8e66c8e0b4e8531555b6e3",
+      "source": "https://raw.githubusercontent.com/Qsgs-Fans/FreeKill/90a199780781b774025c07bf9446c6a127375f71/image/symbolic/actions/view-conceal-symbolic.svg",
+      "usage": "停用图层",
+      "freeKillPath": "image/symbolic/actions/view-conceal-symbolic.svg",
+      "freeKillBlob": "172b73ed3d347519b53cd3227b6e8382f9696a7a",
+      "modified": false
+    },
+    {
+      "file": "view-grid-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/view-grid-symbolic.svg",
+      "gitBlob": "1ab7b14003395a9ce44ce616bdf17f89620a117c",
+      "bytes": 744,
+      "sha256": "a2995ba7ecafd0a11d654fae79409a158f0132abfe6bdf67edc84892ca7f78a8",
+      "source": "https://raw.githubusercontent.com/Qsgs-Fans/FreeKill/90a199780781b774025c07bf9446c6a127375f71/image/symbolic/actions/view-grid-symbolic.svg",
+      "usage": "画面",
+      "freeKillPath": "image/symbolic/actions/view-grid-symbolic.svg",
+      "freeKillBlob": "1ab7b14003395a9ce44ce616bdf17f89620a117c",
+      "modified": false
+    },
+    {
+      "file": "view-list-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/view-list-symbolic.svg",
+      "gitBlob": "816cdc4b203cac78e5c307e65ad24395d7eb39fc",
+      "bytes": 714,
+      "sha256": "e736c7be180b6aabb34b42cfef6f2ebbe92548a51a0e75a16349a67760c1db40",
+      "source": "https://raw.githubusercontent.com/Qsgs-Fans/FreeKill/90a199780781b774025c07bf9446c6a127375f71/image/symbolic/actions/view-list-symbolic.svg",
+      "usage": "原包索引",
+      "freeKillPath": "image/symbolic/actions/view-list-symbolic.svg",
+      "freeKillBlob": "816cdc4b203cac78e5c307e65ad24395d7eb39fc",
       "modified": false
     }
   ],

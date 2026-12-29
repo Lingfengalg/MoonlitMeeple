@@ -18,6 +18,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 from websockets.extensions.permessage_deflate import ServerPerMessageDeflateFactory
 from .assets import serve_asset
+from . import local_art
 from .engine import Engine, BASE, now_us
 from .tables import Tables
 
@@ -267,6 +268,9 @@ class Hub:
         self.port,self.seed,self.timeout,self.pace=port,seed,timeout,pace
         self.rooms,self.tokens,self.members={},{},{}
         self.clients=set()
+        self.art=local_art.Library()
+        self.art_last_check=-10.0
+        self.art_scanning=False
         self.tables=Tables(send,packet,nickname,seed,pace,light=light)
         self.light=light
         self.max_clients=12 if light else 24
@@ -302,6 +306,8 @@ class Hub:
                 del request.headers["Sec-WebSocket-Extensions"]
             return None
         if request.headers.get_all("Upgrade"):return response(403)
+        if path.startswith(local_art.PREFIX):
+            return self.art.response(path[len(local_art.PREFIX):],request,response)
         filename=path.split("?",1)[0]
         if filename=="/":filename="/portal.html"
         if filename=="/freekill":filename="/index.html"
@@ -406,13 +412,34 @@ class Hub:
                 if seat.gone and not seat.ws and self.tokens.get(seat.token) is seat:
                     await seat.room.remove(seat)
 
+    async def process_request(self,ws,request):
+        if not request.path.startswith(local_art.PREFIX):
+            return self.http(ws,request)
+        # Keep image I/O off the event loop and recheck access before rescanning.
+        initial=await asyncio.to_thread(self.http,ws,request)
+        if (request.path!=local_art.PREFIX+"manifest" or initial.status_code!=200 or
+                request.headers.get_all("X-Moonlit-Rescan")!=["1"]):
+            return initial
+        if self.art_scanning or time.monotonic()-self.art_last_check<2:
+            return ws.respond(HTTPStatus.TOO_MANY_REQUESTS,"Check already in progress")
+        self.art_scanning=True
+        try:
+            updated=await asyncio.to_thread(local_art.load,self.art.root)
+            if updated.ignored.get("mount"):
+                return ws.respond(HTTPStatus.UNPROCESSABLE_ENTITY,"Invalid or oversized directory")
+            self.art=updated
+            return self.http(ws,request)
+        finally:
+            self.art_last_check=time.monotonic()
+            self.art_scanning=False
+
     def listener(self):
         # RFC 7692 is negotiated, so old clients see the same JSON and can opt out.
         # No shared dictionary between private states or prior sessions.
         wire=ServerPerMessageDeflateFactory(server_no_context_takeover=True,
                 client_no_context_takeover=True,server_max_window_bits=12,
                 client_max_window_bits=12,compress_settings={"level":4,"memLevel":4})
-        return serve(self.connection,HOST,self.port,process_request=self.http,origins=self.origins,
+        return serve(self.connection,HOST,self.port,process_request=self.process_request,origins=self.origins,
                      extensions=[wire],subprotocols=[WIRE],
                      select_subprotocol=lambda connection,offered: WIRE if WIRE in offered else None,
                      compression=None,max_size=4096,max_queue=8,open_timeout=5,close_timeout=2,
@@ -420,6 +447,9 @@ class Hub:
 
 async def run(args):
     hub=Hub(args.port,args.seed,args.timeout,args.pace,light=args.light)
+    hub.art=local_art.load(args.art_dir)
+    if hub.art.selected or hub.art.ignored:
+        print("本机图像",len(hub.art.selected),"项，需核对",sum(hub.art.ignored.values()),"项",flush=True)
     marker=BASE/".local"/f"stop-{args.port}"
     last=marker.stat().st_mtime_ns if marker.is_file() else None
     async with hub.listener() as listener:
@@ -436,6 +466,8 @@ async def run(args):
 def main():
     cli=argparse.ArgumentParser(description="江月 · 本机牌局")
     cli.add_argument("--port",type=int,default=8765)
+    cli.add_argument("--art-dir",type=Path,default=local_art.DEFAULT,
+                     help="只读本机授权图片目录，默认 .local/resource_pak")
     cli.add_argument("--seed",type=int,help="固定开局种子，仅限回归测试")
     cli.add_argument("--pace",type=float,default=1,help="展示等待时间倍率，0 到 2")
     cli.add_argument("--timeout",type=int,default=180,help="每次询问的秒数")

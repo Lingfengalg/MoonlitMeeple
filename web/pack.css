@@ -42,6 +42,32 @@
 .pack-line .pack-muted { margin-left:auto; }
 .pack-line > b { overflow-wrap:anywhere; font-weight:600; }
 .pack-sources > p { margin:0 0 6px; }
+.pack-pools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.pack-pools .pack-control { padding:6px; gap:4px; font-size:13px; }
+.pack-pools b { font:500 12px/1.25 var(--body); color:#b8e1d1; font-variant-numeric:tabular-nums; }
+.pack-coverage p,.pack-disk p,.pack-hint { margin:8px 0 0; color:#b4c7bf; font-size:12px; line-height:1.6; }
+.pack-coverage,.pack-disk { margin-bottom:15px; }
+.pack-disk { border:1px solid #99cdb52e; padding:10px; background:#081b2166; }
+.pack-disk .pack-control { margin-left:auto; padding:4px 8px; min-height:30px; font-size:13px; }
+.pack-disk .pack-warning { color:#e0b98d; }
+.pack-check-line { margin-top:8px; display:flex; gap:2px; align-items:center; font-size:12px; color:var(--soft); }
+.pack-control.pack-magnify,.pack-control.pack-magnify:enabled:hover {
+  display:block; position:relative; width:100%; height:100%; min-height:0; min-width:0;
+  padding:0; margin:0; cursor:zoom-in; background:none; border:0;
+}
+.pack-magnify:focus-visible { outline:2px solid #efcc87; outline-offset:-2px; }
+.pack-zoom {
+  position:fixed; inset:0; margin:auto; padding:14px; max-width:96vw; max-height:96dvh;
+  background:#081e24; color:#efe6c9; border:1px solid #d5b574;
+  box-shadow:0 12px 60px #020809ab; overflow:auto;
+}
+.pack-zoom .pack-line { justify-content:space-between; margin-bottom:10px; }
+.pack-zoom::backdrop { background:#021014d6; }
+.pack-zoom .pack-zoom-image { display:block; width:min(72vh,82vw,620px); max-height:70dvh;
+  object-fit:contain; background:#101f24; cursor:zoom-out; pointer-events:auto; }
+.pack-zoom small { display:block; margin-top:8px; color:#bcd1c8; overflow-wrap:anywhere; }
+.index-variants .pack-magnify { width:auto; max-width:46%; }
+.index-headshot .pack-magnify { grid-row:1; grid-column:1; }
 .pack-layer { border-top:1px solid var(--rule); padding:15px 0 16px; }
 .pack-layer.off .pack-line { opacity:.55; }
 .pack-number { color:#9ddbc4; font:italic 22px/1 Georgia,serif; }

@@ -203,7 +203,7 @@ local function requestView(req)
       local enabled=o.enabled and (sel or req.toggle~=nil or req.max==1 or #selected<req.max)
       if enabled and not sel and req.test then enabled=req.test(o.value,selected) end
       table.insert(out.choices,{key=o.key,name=o.name,desc=o.desc,card=o.card,
-        general=o.general,enabled=not not enabled,selected=sel,order=sel and position or nil})
+        general=o.general,ownerKey=o.ownerKey,enabled=not not enabled,selected=sel,order=sel and position or nil})
     end
     out.ok=(#selected>=req.min and #selected<=req.max)
     if req.canSubmit then out.ok=not not req.canSubmit(selected) end

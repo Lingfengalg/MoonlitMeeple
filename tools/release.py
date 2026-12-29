@@ -8,7 +8,7 @@ import re
 import json
 
 ROOT=Path(__file__).resolve().parents[1]
-TOP={"LICENSE","README.md","start.py","start.cmd","stop.cmd","requirements-win.lock",
+TOP={"LICENSE","README.md","start.py","start.cmd","stop.cmd","import-art.cmd","requirements-win.lock",
      "NOTICE.md","requirements-linux.lock",".gitignore",".gitattributes","CONTRIBUTING.md","SECURITY.md","CHANGELOG.md","VERSION"}
 FOLDERS={"docs","vendor","server","web","tools","tests","evidence","proof",".github"}
 KEEP={".py",".lua",".mjs",".js",".svg",".html",".css",".md",".txt",".tsv",".json",".png",".csv",".cmd",".jpg",".yml",".yaml"}

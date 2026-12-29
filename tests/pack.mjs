@@ -15,7 +15,7 @@ await prepareCatalog();
 const result = {...stamp(), checks:[], screenshots:[], errors:[], pass:false, testImages:'synthetic solid swatches', privateMedia:false};
 function pass(name) {result.checks.push(name); console.log('PASS',name);}
 const local = fileURLToPath(new URL('../.local/', import.meta.url));
-const proof = fileURLToPath(new URL('../proof/', import.meta.url));
+const proof = fileURLToPath(new URL(process.argv.includes('--private') ? '../.local/pack-regression/' : '../proof/', import.meta.url));
 const cat = (...parts)=>Buffer.concat(parts);
 function u32(n) { const b=Buffer.alloc(4); b.writeUInt32BE(n); return b; }
 function block(tag,...chunks) {
@@ -195,6 +195,21 @@ async function run(){
     assert.equal(await ui('pack-kind-generals').getAttribute('data-covered'),String(roster.generals.filter(x=>x.pack==='standard').length));
     assert.equal(await ui('pack-kind-cards').getAttribute('data-covered'),String(roster.cards.length));
     assert((await ui('pack-notice').innerText()).includes('拒绝 2'));
+    const partial=await page.evaluate(async()=>{
+      const {portrait}=await import('./art.js');
+      const {default:all}=await import('./rosters.js');
+      const {classify}=await import('./pack.js');
+      const who=all.generals.find(g=>g.pack==='m_yj_ex');
+      const rendering=portrait(who);
+      return {layers:rendering.querySelectorAll('use[href^="./warriors.svg#"]').length,
+        variant:rendering.dataset.art, correct:classify('packages/mobile/image/generals/'+who.key+'.jpg').rank,
+        wrong:classify('packages/tenyear/image/generals/'+who.key+'.jpg')?.rank||0};
+    });
+    console.log('partial-pack',partial);
+    assert(partial.layers>=3,'Missing images must retain the v0.2 layered fallback');
+    assert.equal(partial.variant,'fallback');
+    assert(partial.correct>partial.wrong,'Prioritize the actual mobile extension');
+    pass('Partial coverage keeps layered portraits and mobile extension priority');
     await shot(page,'pack-test-desktop.png');
     pass('Folder overlays, language-neutral IDs, exact coverage, rejected media');
     await ui('pack-lower').first().click();

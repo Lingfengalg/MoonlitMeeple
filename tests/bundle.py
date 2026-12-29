@@ -83,7 +83,7 @@ def pathcheck(name):
 REVIEWED = {
     "requirements-linux.lock":"e73c68d9c419e75f14a7e8a21062fd269e00b00d7981a7452f12ade81a956302",
     "docs/showcase.png":"6a6fb1609ab8a8d8e8e91f8993b9eb315679065488c42c3aa07c8cecc26f1633",
-    "docs/adwaita-manifest.json":"32c843eec4fe149c9b1763fb7ca48b1769204b1bf3e1653f4eeba4914782098b",
+    "docs/adwaita-manifest.json":"8177ba00e695cb945939fac518a4480420097f2f6396472c27a2152ccddafadd",
     "docs/mobile-modules.json":"ab65b2d893a3de662be53011ca2f5d2f2278d3dea685b2b51d71df7adf0fc7d8",
     "web/free-resources.json":"8dcd2ccb4116a8f6fc179c4c843b95daf682334860ce045f62a3b64f513266ce",
     "server/_chess/__init__.py":"1fde6a8e932508d14b31f6a584497b49c2969fc3c7cdc675347f819f0d667a5b",
@@ -96,7 +96,7 @@ def check_sources(read, vendor_names):
     for name,digest in REVIEWED.items():
         require(hashlib.sha256(read(name)).hexdigest()==digest, "Reviewed file differs "+name)
     icons=json.loads(read("docs/adwaita-manifest.json"))
-    require(len(icons['icons'])==10 and len(icons['notices'])==4,"Icon declaration incomplete")
+    require(len(icons['icons'])==16 and len(icons['notices'])==4,"Icon declaration incomplete")
     for group in ['icons','notices']:
         for item in icons[group]:
             name=item['file']
@@ -221,7 +221,10 @@ def check_archive(path):
         must_have = {"README.md", "LICENSE", "web/index.html", "docs/safety.md",
                      "tests/browser.mjs", "tests/protocol.mjs", "tests/local.mjs",
                      "tools/sources.py", "requirements-win.lock", "tests/bundle.py",
-                     "tests/roster.py", "start.py", "start.cmd", "stop.cmd", "docs/tenyear-dependencies.json",
+                     "tests/roster.py", "start.py", "start.cmd", "stop.cmd", "import-art.cmd",
+                     "server/art_catalog.py", "server/art_image.py", "server/local_art.py",
+                     "tools/local_art.py", "tests/test_art_image.py", "tests/test_local_art.py",
+                     "tests/local_art.mjs", "web/local-art.js", "docs/tenyear-dependencies.json",
                      "docs/dynamic-deps.json","NOTICE.md","web/portal.html","web/portal.js","server/tables.py",
                      "web/mobile-roster.js","web/rosters.js","web/rankings.json","tests/tables_protocol.mjs",
                      "proof/tables-protocol-test.json","proof/mobile-sweep-all.json","tools/mobile_sweep.py",

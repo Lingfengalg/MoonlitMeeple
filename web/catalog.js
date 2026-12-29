@@ -2,7 +2,7 @@
 // Loaded on demand. Only descriptive public data from tools/coverage.py.
 import * as art from './art.js';
 import data from './rosters.js';
-import { bitmap } from './pack.js';
+import { bitmap, magnify } from './pack.js';
 const css = document.createElement('link');
 css.rel = 'stylesheet';
 css.href = './catalog.css';
@@ -35,14 +35,20 @@ function drawing(x) {
   else svg=art.cardPicture(x)||art.emblem(x.kingdom ? art.insignia(x) : art.illustration(x));
   const cover=el('div','index-hero',svg);
   cover.dataset.faction=x.kingdom||'牌';
-  if (document.documentElement.classList.contains('pack-enabled') && !svg.dataset.asset)
-    cover.append(el('span','pack-miss','缺图'));
+  const label=!svg.dataset.asset?'回退':svg.dataset.art==='avatar'?'小头像':'';
+  if(label)cover.append(el('span','pack-miss',label));
   return cover;
 }
 function description(x, choose) {
-  const heads=el('div','index-headshot',drawing(x),
+  const picture=drawing(x), source=picture.firstElementChild.dataset.origin||'江月回退图';
+  const main=picture.firstElementChild;
+  if(main.dataset.asset)picture.prepend(magnify(main,x.name));
+  const heads=el('div','index-headshot',picture,
     el('div','index-profile',el('p','',shortPack(x.pack)), el('h3','',x.name),
-      el('p','',x.kingdom ? x.kingdom+' · 体力 '+x.hp+'/'+x.maxHp : x.type)));
+      el('p','',x.kingdom ? x.kingdom+' · 体力 '+x.hp+'/'+x.maxHp : x.type),
+      el('p','index-credit',source),
+      x.kingdom && el('div','index-variants',magnify(bitmap('avatar:'+x.key,'index-avatar'),x.name+' · 头像'),
+        magnify(bitmap('dual:'+x.key,'index-dual'),x.name+' · 双将图'))));
   const abilities=x.skills || [{name:x.type+'牌',desc:x.desc}];
   const summary=el('div','index-skills',abilities.map(s =>
     el('section','',el('h4','',s.key&&bitmap('skill:'+s.key,'pack-small'),s.name,s.lord && el('span','index-tag','主公技')),
@@ -138,7 +144,7 @@ export function openCatalog(opts={}) {
     search.placeholder=cards?'搜索牌名或效果':'搜索武将、技能或效果';
     const pkg=[...new Set(items.map(x=>x.pack))];
     pack=filter('所有扩展',pkg.map(k=>[k,shortPack(k)]),searchNow);
-    const groupNames=cards?['基本','锦囊','装备']:['魏','蜀','吴','群','晋','神','野'];
+    const groupNames=cards?['基本','锦囊','装备']:[...new Set(['魏','蜀','吴','群','晋','神','野',...items.map(x=>x.kingdom)])];
     group=filter(cards?'所有类别':'所有势力',groupNames.filter(k=>items.some(x=>(x.kingdom||x.type)===k)).map(k=>[k,k]),searchNow);
     pack.disabled=pkg.length<=1;
     filters.replaceChildren(search,group,pack);
