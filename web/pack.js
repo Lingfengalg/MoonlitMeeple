@@ -357,6 +357,36 @@ const hosted=typeof location!=='undefined' && location.protocol==='https:';
 const mountedLabel=hosted?'会馆目录':'本机目录';
 export const packStatus = ()=>hosted?'会馆资源':'本机资源';
 let repaintPending=false;
+// A renderer can replace a card while its request is in flight. A late error
+// from that node must not retire the same art used by its replacement.
+const retrying=new Map();
+function currentImage(img,url){
+  return img.isConnected && asset(img.dataset.asset)===url && img.getAttribute('src')===url;
+}
+function retryImage(img,url){
+  if(!currentImage(img,url))return;
+  if(!url.startsWith('/_local/art/'))return rejectedImage(img,url);
+  img.style.visibility='hidden';
+  let group=retrying.get(url);
+  if(!group){
+    group=new Set();
+    retrying.set(url,group);
+    // One delayed attempt per live node. Stagger different objects and give
+    // the browser a chance to coalesce identical URLs across card views.
+    setTimeout(()=>{
+      retrying.delete(url);
+      for(const node of group){
+        if(!currentImage(node,url))continue;
+        node.addEventListener('load',()=>{node.style.visibility='';},{once:true});
+        node.addEventListener('error',()=>{
+          if(currentImage(node,url))rejectedImage(node,url);
+        },{once:true});
+        node.src=url;
+      }
+    },650+Math.min(retrying.size-1,40)*65);
+  }
+  group.add(img);
+}
 function rejectedImage(img,url) {
   img.hidden=true;
   if(!markBroken(url)||repaintPending)return;
@@ -377,7 +407,7 @@ export function bitmap(key,cls='',fallback=null,thumbnail=false){
   img.dataset.origin=originOf(key);
   img.dataset.art=key.startsWith('avatar:')?'avatar':key.startsWith('dual:')?'dual':'picture';
   if(thumbnail||cls.includes('pack-thumb')){img.loading='lazy';img.fetchPriority='low';}
-  img.addEventListener('error',()=>rejectedImage(img,url),{once:true});
+  img.addEventListener('error',()=>retryImage(img,url),{once:true});
   img.src=url;
   return img;
 }

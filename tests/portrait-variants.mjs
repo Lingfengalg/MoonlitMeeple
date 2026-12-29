@@ -55,13 +55,14 @@ assert.equal(portraitSource('general:tymou__weiguan',k=>k==='general:heg__weigua
 // The mounted object IDs below are counters, never representations of the artwork.
 class Element extends EventTarget {
   constructor(tag){
-    super();this.tag=tag;this.dataset={};this.children=[];this.attrs={};
+    super();this.isConnected=true;this.tag=tag;this.dataset={};this.children=[];this.attrs={};
     const classes=new Set();
     this.classList={contains:k=>classes.has(k),toggle:(k,b)=>b?classes.add(k):classes.delete(k)};
     this.style={setProperty(){},removeProperty(){}};
   }
   append(...nodes){this.children.push(...nodes);}
   setAttribute(k,v){this.attrs[k]=v;}
+  getAttribute(k){return k==='src'?this.src:this.attrs[k];}
   showModal(){this.open=true;}
   close(){this.open=false;this.dispatchEvent(new Event('close'));}
   remove(){this.removed=true;}
@@ -116,10 +117,34 @@ for(const key of ['m_shi__lvyi','dengwantang','tymou__panzhang']){
   const fallback=art.portrait(byKey.get(key));
   assert.equal(fallback.dataset.art,'fallback');assert.equal(fallback.dataset.asset,undefined);
 }
-const broken=art.portrait(byKey.get('tymou__weiguan'));
+// Simulate one transient failure, a late error on a discarded card and a
+// second failure on a still visible card. No network or real assets involved.
+const realTimer=globalThis.setTimeout,scheduled=[];
+globalThis.setTimeout=(fn,ms)=>{scheduled.push({fn,ms});return scheduled.length;};
+const samePortrait=()=>art.portrait(byKey.get('tymou__weiguan'));
+const temporary=samePortrait(),replaced=samePortrait(),removed=samePortrait();
+removed.isConnected=false;
+removed.dispatchEvent(new Event('error'));
+assert.equal(scheduled.length,0);
+temporary.dispatchEvent(new Event('error'));
+replaced.dispatchEvent(new Event('error'));
+assert.equal(scheduled.length,1);
+assert(scheduled[0].ms>=500);
+assert.equal(pack.asset('general:weiguan'),temporary.src);
+replaced.isConnected=false;
+scheduled.shift().fn();
+temporary.dispatchEvent(new Event('load'));
+assert.equal(temporary.style.visibility,'');
+replaced.dispatchEvent(new Event('error'));
+assert.equal(samePortrait().dataset.art,'alternate');
+const broken=samePortrait();
+broken.dispatchEvent(new Event('error'));
+assert.equal(scheduled.length,1);
+scheduled.shift().fn();
+globalThis.setTimeout=realTimer;
 broken.dispatchEvent(new Event('error'));
 await Promise.resolve();
 assert.equal(art.portrait(byKey.get('tymou__weiguan')).dataset.art,'fallback');
 assert.equal(pack.asset('general:weiguan'),'');
 assert.deepEqual(calls,['/_local/art/lobby','/_local/art/manifest']);
-console.log('PASS: 745 roster entries, 18 reviewed links, exact/thumbnail priority, zoom, identity and broken-image fallback. Synthetic manifest only.');
+console.log('PASS: 745 roster entries, 18 reviewed links, exact/thumbnail priority, zoom, identity, delayed recovery, stale nodes and broken-image fallback. Synthetic manifest only.');

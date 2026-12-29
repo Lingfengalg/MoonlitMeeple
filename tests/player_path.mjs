@@ -89,11 +89,17 @@ async function realImage(user,selector,hero,source){
   if(!portraits)return;
   phase='art '+selector;
   const el=user.page.locator(selector).first();
-  await el.waitFor();
-  const meta=await el.evaluate(async e=>{
-    await e.decode();
-    return {...e.dataset,src:new URL(e.src).pathname,w:e.naturalWidth,h:e.naturalHeight};
-  });
+  const meta=await wait(async()=>{
+    const info=await el.evaluateAll(async nodes=>{
+      const e=nodes[0];
+      if(!e?.isConnected||!e.complete||!e.naturalWidth)return null;
+      try{await e.decode();}catch{return null;}
+      if(!e.isConnected)return null;
+      return {...e.dataset,src:new URL(e.src).pathname,w:e.naturalWidth,h:e.naturalHeight};
+    });
+    return info&&info.art==='alternate'&&info.requestedAsset==='general:'+hero&&
+      info.asset==='general:'+source&&user.imgs.has(info.src)?info:null;
+  },'live decoded image with a matching HTTP response');
   assert.equal(meta.art,'alternate');
   assert.equal(meta.requestedAsset,'general:'+hero);
   assert.equal(meta.asset,'general:'+source);

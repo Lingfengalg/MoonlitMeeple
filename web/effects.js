@@ -314,7 +314,9 @@ export function createEffects(root, stage, modal, cardFace) {
     const next=now=>{
       if(!visual.isConnected||now-start>span)return;
       const n=Math.min(urls.length-1,Math.max(0,Math.floor((now-start)/span*urls.length)));
-      if(n!==last){visual.src=urls[n];last=n;}
+      // Do not cancel a slow frame for the next one. Once it loads, jump
+      // to the correct time without queuing skipped frames or delaying play.
+      if(n!==last && (last===-1||visual.complete)){visual.src=urls[n];last=n;}
       requestAnimationFrame(next);
     };
     next(performance.now());

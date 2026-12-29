@@ -29,7 +29,10 @@ a{text-decoration:none;color:inherit}
 .account-link b{font-weight:500;border-bottom:1px solid #eac28855}
 .account-link:hover b{border-color:currentColor}
 @media(max-width:1050px){.account-link span{display:none}}
-@media(max-width:425px){.head-in:has(.account-link:not([hidden])) .signal{display:none}}
+@media(max-width:425px){
+  .head-in:has(.account-link:not([hidden])) .signal{display:flex;flex:0 0 9px;gap:0;font-size:0;justify-content:center}
+  .head-in:has(.account-link:not([hidden])) .signal:not(.live):before{border-radius:1px;transform:rotate(45deg)}
+}
 #home button,.desk-head button,.room-card button,#sheet button{transition:background-color .18s,color .18s,transform .18s,border-color .18s}
 .solid,.outline,.lite,.back{display:inline-flex;align-items:center;justify-content:center;gap:16px;min-height:42px;border-radius:6px;font-weight:600}
 .outline{border:1px solid #c8ab77a3;color:#efd4a9;padding:0 20px;background:#18302f66}
