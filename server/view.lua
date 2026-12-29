@@ -1,0 +1,405 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- A positive list of information for a single seat. Never send room:serialize(),
+-- the raw event stream, player object, random state or a pending request's data.
+local H=...
+dofile("lua/client/i18n/zh_CN.lua")
+local phases={"回合开始","准备","判定","摸牌","出牌","弃牌","结束","回合外","结算"}
+local suits={"♠","♣","♥","♦",""}
+local numbers={"A","2","3","4","5","6","7","8","9","10","J","Q","K"}
+local card_type={"基本","锦囊","装备"}
+local kingdoms={wei="魏",shu="蜀",wu="吴",qun="群",jin="晋",god="神",wild="野"}
+local roles={role={lord="主公",loyalist="忠臣",rebel="反贼",renegade="内奸"},
+  landlord={lord="地主",rebel="农民"},brawl={lord="地主",rebel="农民"},duo={loyalist="冷方",rebel="暖方"}}
+local function clean(s)
+  if type(s)~="string" then return "" end
+  return (s:gsub("<[bB][rR]%s*/?>"," "):gsub("<[^>]->",""):gsub("&nbsp;"," "):gsub("&lt;","＜"):gsub("&gt;","＞")
+    :gsub("&amp;","&"):gsub(" +"," "):gsub("^%s+",""):gsub("%s+$",""))
+end
+local function label(key)
+  if type(key)=="number" then return tostring(key) end
+  if type(key)~="string" or key=="" then return "" end
+  return clean(Fk:translate(key))
+end
+H.label=label
+function H.desc(key)
+  if type(key)~="string" then return "" end
+  local s=label(":"..key)
+  if s==":"..key then return "" end
+  return s
+end
+local function who(id)
+  if not id or id=="" then return "" end
+  if type(id)=="table" then id=id.id end
+  local p=H.room and H.room:getPlayerById(tonumber(id))
+  if not p then return tostring(id or "") end
+  return p.general and p.general~="" and label(p.general) or p.serverplayer:getScreenName()
+end
+local function apply(s,t)
+  return (s:gsub("%%([%a%d_]+)",function(k) return t[k] or "" end))
+end
+function H.prompt(value,fallback)
+  if type(value)~="string" or value=="" then return fallback end
+  local parts=value:split(":")
+  local key=parts[1]
+  local s=label(key)
+  if s==key and (s:sub(1,1)=="#" or s:sub(1,1)=="$") then return fallback end
+  local text=apply(s,{src=who(parts[2]),dest=who(parts[3]),arg=label(parts[4]),arg2=label(parts[5]),
+    arg3=label(parts[6]),arg4=label(parts[7]),arg5=label(parts[8])})
+  if text=="" then return fallback end
+  return text
+end
+local function flags(t,item)
+  t.enabled=not not (item and (item.enabled or item.selected))
+  t.selected=not not (item and item.selected)
+  return t
+end
+local function skill(name,it)
+  return flags({key=name,name=label(name),desc=H.desc(name)},it)
+end
+function H.general(key)
+  local g=Fk.generals[key]
+  if not g then return nil end
+  local list,seen={},{}
+  for _,sk in ipairs(table.connect(g.skills,g.other_skills)) do
+    local name=type(sk)=="string" and sk or sk.name
+    if not seen[name] and not name:startsWith("#") then
+      seen[name]=true
+      table.insert(list,skill(name))
+    end
+  end
+  return {key=key,name=label(key),kingdom=kingdoms[g.kingdom] or label(g.kingdom),
+    hp=g.hp,maxHp=g.maxHp,skills=list,pack=g.package.name}
+end
+function H.card(id,req)
+  local c=type(id)=="table" and id or Fk:getCardById(id)
+  if not c then return end
+  local cid=type(id)=="number" and id or c.id
+  return flags({id=cid,key=c.name,name=label(c.name),desc=H.desc(c.name),
+    suit=suits[c.suit] or "",number=numbers[c.number] or "",type=card_type[c.type] or "衍生"},
+    H.item(req,"CardItem",cid))
+end
+local function cards(ids,req)
+  local t={}
+  for _,id in ipairs(ids) do
+    local card=H.card(id,req)
+    if card then table.insert(t,card) end
+  end
+  return t
+end
+local function publicMarks(p)
+  local list={}
+  for _,key in ipairs(p:getMarkNames()) do
+    if type(key)=="string" and key:sub(1,1)=="@" then
+      local name=H.label(key)
+      local raw=p:getMark(key)
+      local value=""
+      -- @@ and picture marks carry private data. Show the translated title
+      -- only. Never pass mark tables, player objects or internal values.
+      if key:match("^@[^@!$&%[]") then
+        if type(raw)=="number" then value=tostring(raw)
+        elseif type(raw)=="string" then
+          local translated=H.label(raw)
+          if translated~=raw and #translated<130 then value=translated end
+        end
+      end
+      if name~=key and name~="" and #name<145 then
+        table.insert(list,{name=name,value=value})
+      end
+    end
+  end
+  table.sort(list,function(a,b) return a.name==b.name and a.value<b.value or a.name<b.name end)
+  return list
+end
+local function visiblePiles(p,me)
+  local result={}
+  local function add(name,ids)
+    local seen={}
+    for _,id in ipairs(ids) do
+      if me:cardVisible(id,nil,false) then table.insert(seen,id) end
+    end
+    return {name=name,count=#ids,cards=cards(seen)}
+  end
+  for key,ids in pairs(p.special_cards or {}) do
+    if #ids>0 then
+      local name=H.label(key)
+      if name==key then name=H.label((key:gsub("^%$",""))) end
+      if name=="" or name==key or name==key:sub(2) then name="技能牌堆" end
+      table.insert(result,add(name,ids))
+    end
+  end
+  -- A team mate or visibility skill may expressly reveal a hand. Respect the
+  -- engine per card, including partial visibility. No view of a hidden hand.
+  if p~=me and not p.dead and H.room:getBanner("RoundCount") then
+    local hand=add("可见手牌",p:getCardIds("h"))
+    if #hand.cards>0 then table.insert(result,hand) end
+  end
+  -- The pinned mobile utility explicitly publishes cards with the in-area
+  -- display marker. Unlike buddy reveal, this is a public subset. Do not
+  -- send the raw mark or treat any unrelated hand mark as authorization.
+  if (H.opts.pack=="mobile" or H.opts.pack=="fusion") and not p.dead and H.room:getBanner("RoundCount") then
+    local mobile=require "packages.mobile.mobile_util"
+    local open={}
+    for _,cid in ipairs(p:getCardIds("h")) do
+      local c=Fk:getCardById(cid)
+      if H.room:getCardArea(cid)==Card.PlayerHand and c:getMark(mobile.CardDisplayedMark)~=0 and
+          mobile.cardIsVisible(H.room,c) then open[#open+1]=cid end
+    end
+    if #open>0 then result[#result+1]={name="明置手牌",count=#open,cards=cards(open)} end
+  end
+  table.sort(result,function(a,b) return a.name<b.name end)
+  return result
+end
+local function player(p,me,req,index)
+  local mine=p==me
+  local revealed=H.over or p.dead or me:roleVisible(p) or H.opts.mode~="role"
+  local role=revealed and roles[H.opts.mode][p.role] or "未知"
+  local name=p.serverplayer:getScreenName()
+  -- The native engine can set a general privately before the kingdom prompt.
+  -- Wait until this exact seat receives the matching PropertyUpdate.
+  local known=mine or H.over or (H.revealed[me.id] or {})[p.id]==p.general
+  local keys=known and p:getSkillNameList() or {}
+  local skills={}
+  if mine and req and req.handler then
+    for key in pairs(req.handler.scene:getAllItems("SkillButton")) do
+      table.insertIfNeed(keys,key)
+    end
+  end
+  for _,key in ipairs(keys) do
+    local info=skill(key,mine and H.item(req,"SkillButton",key))
+    if Fk.skills[key] and Fk.skills[key]:hasTag(Skill.Switch) then
+      info.switchState=p:getSwitchSkillState(key)==fk.SwitchYang and "阳" or "阴"
+    end
+    table.insert(skills,info)
+  end
+  local summary=H.over and (H.room:getBanner("GameSummary") or {})[p.seat]
+  local stats={}
+  if summary then
+    for _,k in ipairs({"turn","recover","recoverBy","damage","damaged","kill","draw","control"}) do
+      stats[k]=tonumber(summary[k]) or 0
+    end
+  end
+  local general=known and H.general(p.general) or nil
+  if general and kingdoms[p.kingdom] then general.kingdom=kingdoms[p.kingdom] end
+  if general and (p.gender==General.Male or p.gender==General.Female) then
+    general.gender=p.gender==General.Male and "male" or "female"
+  end
+  if H.opts.mode=="brawl" and general then
+    general.skills=skills general.hp=p.hp general.maxHp=p.maxHp
+  end
+  return flags({id=p.id,seat=p.seat>0 and p.seat or index,name=name,role=role,
+    ai=p.serverplayer:getState()==fk.Player_Robot,online=true,general=general,
+    hp=p.hp,maxHp=p.maxHp,shield=p.shield or 0,handCount=#p:getCardIds("h"),
+    dead=not not p.dead,dying=not not p.dying,linked=not not p.chained,flipped=p.faceup==false,
+    skills=skills,marks=publicMarks(p),piles=visiblePiles(p,me),equip=cards(p:getCardIds("e")),judge=cards(p:getCardIds("j")),stats=stats},
+    H.item(req,"Photo",p.id))
+end
+-- The native layer delivers to controllers individually. A private GameLog
+-- must never become a public broadcast via the first seat's screen. Keep a
+-- bounded journal, public card faces and one sequence space per recipient.
+local streams={}
+local function stream(id)
+  if not streams[id] then streams[id]={seq=0,log={},cards={},cues={}} end
+  return streams[id]
+end
+H.metrics={played=0,responded=0,dying=0,damage=0,draw=0,death=0}
+local function keep(list,value,limit)
+  table.insert(list,value)
+  if #list>limit then table.remove(list,1) end
+end
+local function cue(view,data)
+  view.seq=view.seq+1
+  data.seq=view.seq
+  keep(view.cues,data,16)
+end
+local function seat(id)
+  if type(id)=="table" then id=id.id end
+  if type(id)~="number" then return end
+  local p=H.room:getPlayerById(id)
+  if p then return p.id end
+end
+local function shown(id,player)
+  local pid=seat(player)
+  if not pid then return "" end
+  local p=H.room:getPlayerById(pid)
+  if id==pid or H.over or (H.revealed[id] or {})[pid]==p.general then return who(pid) end
+  return p.serverplayer:getScreenName()
+end
+local function face(c)
+  -- CBOR represents a virtual card by a Card instance, potentially containing
+  -- private subcards, marks and skill names. Copy the announced face only.
+  if type(c)=="number" then
+    if c<=0 then return end
+    c=Fk:getCardById(c,true)
+  end
+  if type(c)~="table" or not Fk.all_card_types[c.name] then return end
+  return {key=c.name,name=label(c.name),suit=suits[c.suit] or "",
+    number=numbers[c.number] or "",type=card_type[c.type] or "衍生"}
+end
+local function cardText(c)
+  return c and ("【"..c.name..c.suit..c.number.."】") or ""
+end
+local function param(a)
+  if type(a)=="table" then return cardText(face(a)) end
+  return label(a)
+end
+local kinds={
+  ["$GameStart"]="start",["$RoundStart"]="round",["$TurnStart"]="turn",
+  ["#UseCard"]="play",["#UseCardToTargets"]="play",["#UseCardToCard"]="response",
+  ["#UseVCard"]="play",["#UseVCardToTargets"]="play",["#UseVCardToCard"]="response",
+  ["#UseV0Card"]="play",["#UseV0CardToTargets"]="play",["#UseV0CardToCard"]="response",
+  ["#ResponsePlayCard"]="response",["#ResponsePlayVCard"]="response",["#ResponsePlayV0Card"]="response",
+  ["#Damage"]="damage",["#DamageWithNoFrom"]="damage",["#LoseHP"]="loss",["#HealHP"]="recover",
+  ["#EnterDying"]="dying",["#KillPlayer"]="death",["#KillPlayerWithNoKiller"]="death",
+  ["#InvokeSkill"]="skill",["#InvokeSkillTo"]="skill",
+  ["#UseCardNullified"]="nullified",["#RespondCardNullified"]="nullified",["#TargetNullified"]="nullified",
+  ["#StartJudgeReason"]="judgeStart",["#InitialJudge"]="judgeDraw",
+  ["#ChangedJudge"]="retrial",["#JudgeResult"]="judge",
+}
+local nature={normal_damage="普通",fire_damage="火",thunder_damage="雷",ice_damage="冰"}
+local fxTypes={control=true,defensive=true,drawcard=true,masochism=true,negative=true,
+  offensive=true,special=true,support=true,switch=true}
+local function notice(id,cmd,raw,count)
+  local view=stream(id)
+  if cmd=="MoveCards" then
+    for _,m in ipairs(cbor.decode(raw)[1]) do
+      local actor=seat(m.to)
+      if m.moveReason==fk.ReasonDraw and actor and m.toArea==Card.PlayerHand and #m.moveInfo>0 then
+        local n=#m.moveInfo
+        if count then H.metrics.draw=H.metrics.draw+n end
+        keep(view.log,shown(id,actor).." 摸了 "..n.." 张牌",60)
+        cue(view,{kind="draw",actor=actor,amount=n})
+      end
+    end
+    return
+  end
+  if cmd=="Animate" then
+    -- Only decorate the matching skill log already delivered to this one
+    -- recipient. Never forward an upstream URL, arbitrary type or hidden name.
+    local d=cbor.decode(raw)
+    if d.type=="InvokeSkill" or d.type=="InvokeUltSkill" then
+      local last=view.cues[#view.cues]
+      if last and last.kind=="skill" and last.actor==d.player and last.title and
+          type(d.name)=="string" and last.title==label(d.name) then
+        local category=(d.type=="InvokeUltSkill" and "big") or (fxTypes[d.skill_type] and d.skill_type)
+        if category then last.animation=category end
+      end
+      return
+    end
+    -- Match both the exact public judge card and the very same Judge event.
+    -- "judgebad" is also used by the engine for unrelated nullified cards.
+    local pending=view.judge
+    if not pending then return end
+    local event=H.room.logic:getCurrentEvent()
+    if not event or event.event~=GameEvent.Judge or event.id~=pending.event then view.judge=nil return end
+    if d.type=="Emotion" and d.is_card and d.player==pending.card and
+       (d.emotion=="judgegood" or d.emotion=="judgebad") then
+      local good=d.emotion=="judgegood"
+      cue(view,{kind="verdict",actor=pending.actor,title=good and "有利" or "不利"})
+      keep(view.log,shown(id,pending.actor).." 的判定"..(good and "有利" or "不利"),60)
+      view.judge=nil
+    end
+    return
+  end
+  local e=cbor.decode(raw)
+  local k=e.type
+  local kind=kinds[k]
+  if not kind then return end
+  local actor=seat(e.from)
+  if not actor and kind~="start" and kind~="round" then return end
+  local targets,names={},{}
+  for _,t in ipairs(e.to or {}) do
+    local pid=seat(t)
+    if pid then
+      table.insert(targets,pid)
+      table.insert(names,shown(id,pid))
+    end
+  end
+  local data={kind=kind,actor=actor,targets=#targets>0 and targets or nil}
+  local cards={}
+  if kind=="play" or kind=="response" then
+    local event=H.room.logic:getCurrentEvent()
+    if event and event.event==GameEvent.UseCard and event.data.responseToEvent then data.kind="response" end
+    for _,c in ipairs(e.card or {}) do
+      local public=face(c)
+      if public then
+        table.insert(cards,cardText(public))
+        if not data.card then data.card=public end
+        local card=H.card(c)
+        if card then keep(view.cards,card,4) end
+      end
+    end
+    -- A missing or concealed card does not create a face by inference.
+    if not data.card and not k:find("V0Card",1,true) then return end
+    if count then
+      local key=k:match("^#ResponsePlay") and "responded" or "played"
+      H.metrics[key]=H.metrics[key]+1
+    end
+  elseif kind=="skill" or kind=="judgeStart" or kind=="retrial" then
+    local title=label(e.arg)
+    if #title>0 and #title<=72 and title~=e.arg then data.title=title end
+    if kind=="retrial" then data.card=face(e.arg2) end
+  elseif kind=="judgeDraw" or kind=="judge" or kind=="nullified" then
+    data.card=face(e.arg)
+    if kind=="judge" then
+      view.judge=nil
+      local event=H.room.logic:getCurrentEvent()
+      if data.card and event and event.event==GameEvent.Judge and type(e.arg)=="table" and e.arg.getEffectiveId then
+        local card=e.arg:getEffectiveId()
+        if card then view.judge={actor=actor,card=card,event=event.id} end
+      end
+    end
+  elseif kind=="damage" or kind=="loss" or kind=="recover" or kind=="round" then
+    data.amount=tonumber(e.arg)
+    if kind=="damage" then data.nature=nature[e.arg2] end
+  end
+  if count and (kind=="dying" or kind=="damage" or kind=="death") then
+    H.metrics[kind]=H.metrics[kind]+1
+  end
+  cue(view,data)
+  local text=label(k)
+  if text==k then return end
+  text=apply(text,{from=shown(id,actor),to=table.concat(names,"、"),
+    arg=param(e.arg),arg2=param(e.arg2),arg3=param(e.arg3),card=table.concat(cards,"、")})
+  text=clean(text:gsub("%-%-+",""):gsub("==",""):gsub("，目标是%s*$",""))
+  if text~="" then keep(view.log,text,60) end
+end
+function H.notify(id,cmd,raw,count)
+  if cmd=="GameLog" or cmd=="MoveCards" or cmd=="Animate" then
+    local ok,err=pcall(notice,id,cmd,raw,count)
+    if not ok then H.note("log",tostring(err)) end
+  end
+end
+local function snapshot(id)
+  H.enter(id)
+  local room,me=H.room,Self
+  local req=H.pending[id]
+  local ask=H.requestView(req)
+  local hand=me:getCardIds("h")
+  local extra={}
+  if req and req.handler then
+    for cid,item in pairs(req.handler.scene:getAllItems("CardItem")) do
+      if type(cid)=="number" and not table.contains(hand,cid) and (item.enabled or item.selected) then
+        local area=room:getCardArea(cid)
+        if (area~=Card.PlayerHand and area~=Card.PlayerSpecial) or me:cardVisible(cid,nil,true) then table.insert(extra,cid) end
+      end
+    end
+    table.sort(extra)
+  end
+  local list={}
+  for i,p in ipairs(room.players) do table.insert(list,player(p,me,req,i)) end
+  local turn=room.current
+  local phase=turn and phases[turn.phase] or "选将"
+  if (room:getBanner("RoundCount") or 0)==0 then phase="选将" end
+  if H.over then phase="结算" end
+  local view=stream(id)
+  return json.encode({stage=H.over and "over" or "game",turn=turn and turn.id or 0,
+    me=id,round=room:getBanner("RoundCount") or 0,phase=phase,players=list,
+    hand=cards(hand,req),extraCards=cards(extra,req),deck=#room.draw_pile,discard=#room.discard_pile,
+    log=view.log,cues=view.cues,request=ask,winners=H.winners,["table"]=view.cards})
+end
+function H.snapshot(id)
+  local ok,result=pcall(snapshot,id)
+  H.leave()
+  if not ok then error(result) end
+  return result
+end

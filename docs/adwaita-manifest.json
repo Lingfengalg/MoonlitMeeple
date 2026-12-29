@@ -1,0 +1,174 @@
+{
+  "version": "jiangyue-adwaita.2026-12-29.1",
+  "attribution": "GNOME Project",
+  "attributionLink": "https://www.gnome.org/",
+  "license": "LGPL-3.0-only",
+  "originalChoice": "GNU LGPL v3 or Creative Commons Attribution-Share Alike 3.0 United States License",
+  "gnome": {
+    "repository": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme",
+    "tag": "46.0",
+    "commit": "7d2510820199ff7f233511a00895043f3843dbcd"
+  },
+  "freeKill": {
+    "repository": "https://github.com/Qsgs-Fans/FreeKill",
+    "tag": "v0.5.27",
+    "commit": "90a199780781b774025c07bf9446c6a127375f71",
+    "evidence": "git --no-lazy-fetch ls-tree -r, metadata only"
+  },
+  "icons": [
+    {
+      "file": "edit-find-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/edit-find-symbolic.svg",
+      "gitBlob": "da9a076ba33621c68bc2f907f539b3d82aed961c",
+      "bytes": 590,
+      "sha256": "e65ed504332ab9ff5792b22fdf8a1f0c3baad0803c3fdd13ceace101600185bc",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/actions/edit-find-symbolic.svg",
+      "usage": "搜索",
+      "freeKillPath": "image/symbolic/actions/edit-find-symbolic.svg",
+      "freeKillBlob": "da9a076ba33621c68bc2f907f539b3d82aed961c",
+      "modified": false
+    },
+    {
+      "file": "edit-copy-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/edit-copy-symbolic.svg",
+      "gitBlob": "5964403646817d40ba3afa5abade59d8709a42a6",
+      "bytes": 765,
+      "sha256": "7aa32044a367ce62d42332ac5b3b2517ddc87fbe9798a091f191df6c86481579",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/actions/edit-copy-symbolic.svg",
+      "usage": "复制",
+      "freeKillPath": "image/symbolic/actions/edit-copy-symbolic.svg",
+      "freeKillBlob": "5964403646817d40ba3afa5abade59d8709a42a6",
+      "modified": false
+    },
+    {
+      "file": "go-previous-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/go-previous-symbolic.svg",
+      "gitBlob": "1b7901fce7d17bcfe6b8ab9231d62530b0ccd726",
+      "bytes": 638,
+      "sha256": "989eaa987a8c96a0bcd4265839274e97f27e8761cc1ae9d2e41df37ea5840118",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/actions/go-previous-symbolic.svg",
+      "usage": "返回",
+      "freeKillPath": "image/symbolic/actions/go-previous-symbolic.svg",
+      "freeKillBlob": "1b7901fce7d17bcfe6b8ab9231d62530b0ccd726",
+      "modified": false
+    },
+    {
+      "file": "system-help-symbolic.svg",
+      "originPath": "Adwaita/symbolic/categories/system-help-symbolic.svg",
+      "gitBlob": "6ffdf9b51c021ca915c8e0c615faf4ed58e63293",
+      "bytes": 3897,
+      "sha256": "1e512ddd68a9bec4d735a6e9fd91c94c5c1d835f144637155e728ef88072b166",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/categories/system-help-symbolic.svg",
+      "usage": "帮助",
+      "freeKillPath": "image/symbolic/categories/system-help-symbolic.svg",
+      "freeKillBlob": "6ffdf9b51c021ca915c8e0c615faf4ed58e63293",
+      "modified": false
+    },
+    {
+      "file": "preferences-system-symbolic.svg",
+      "originPath": "Adwaita/symbolic/categories/preferences-system-symbolic.svg",
+      "gitBlob": "5336b8de0a3abade0a297d637d732f811f506cf3",
+      "bytes": 2021,
+      "sha256": "26b069ad21997d1210a5f8e6c34a71595a0c88184597fdf32ac182c39e5352a9",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/categories/preferences-system-symbolic.svg",
+      "usage": "设置",
+      "freeKillPath": "image/symbolic/categories/preferences-system-symbolic.svg",
+      "freeKillBlob": "5336b8de0a3abade0a297d637d732f811f506cf3",
+      "modified": false
+    },
+    {
+      "file": "audio-volume-high-symbolic.svg",
+      "originPath": "Adwaita/symbolic/status/audio-volume-high-symbolic.svg",
+      "gitBlob": "a1f14246dd58d35085ee95b723f24e24dfc40eb1",
+      "bytes": 1448,
+      "sha256": "ed111cb22410a2c6b0556678662308f4ba3aa1cbca53b12fdd4939a52c0c7f52",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/status/audio-volume-high-symbolic.svg",
+      "usage": "音量",
+      "freeKillPath": "image/symbolic/status/audio-volume-high-symbolic.svg",
+      "freeKillBlob": "a1f14246dd58d35085ee95b723f24e24dfc40eb1",
+      "modified": false
+    },
+    {
+      "file": "audio-volume-muted-symbolic.svg",
+      "originPath": "Adwaita/symbolic/status/audio-volume-muted-symbolic.svg",
+      "gitBlob": "4741df5558cb951511cb1b1daaca030b640a668d",
+      "bytes": 1109,
+      "sha256": "9df9074f7acd05ae7f36e5bd26e5ef89eb188cd382106f807b039caf409ff539",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/status/audio-volume-muted-symbolic.svg",
+      "usage": "静音",
+      "freeKillPath": "image/symbolic/status/audio-volume-muted-symbolic.svg",
+      "freeKillBlob": "4741df5558cb951511cb1b1daaca030b640a668d",
+      "modified": false
+    },
+    {
+      "file": "window-close-symbolic.svg",
+      "originPath": "Adwaita/symbolic/ui/window-close-symbolic.svg",
+      "gitBlob": "f68a861c828265f124a16c827824c94d93e7d5bb",
+      "bytes": 767,
+      "sha256": "75668d97d7466b1fafea21767c5de1ba31efd48fb319f43a6e16ddbf455d6465",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/ui/window-close-symbolic.svg",
+      "usage": "关闭",
+      "freeKillPath": "image/symbolic/ui/window-close-symbolic.svg",
+      "freeKillBlob": "f68a861c828265f124a16c827824c94d93e7d5bb",
+      "modified": false
+    },
+    {
+      "file": "document-open-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/document-open-symbolic.svg",
+      "gitBlob": "49db8168d5435e1270dd551fe70483f68502fca9",
+      "bytes": 1755,
+      "sha256": "caa94690a91374c8ccbf97f41d6cdcb08f33f0ad2a5e5e527a46c6e1ec0687c3",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/actions/document-open-symbolic.svg",
+      "usage": "打开文件",
+      "freeKillPath": "image/symbolic/actions/document-open-symbolic.svg",
+      "freeKillBlob": "49db8168d5435e1270dd551fe70483f68502fca9",
+      "modified": false
+    },
+    {
+      "file": "view-refresh-symbolic.svg",
+      "originPath": "Adwaita/symbolic/actions/view-refresh-symbolic.svg",
+      "gitBlob": "3248fe7278b1fc82f7d0072a249544d9cb8bbf3f",
+      "bytes": 1118,
+      "sha256": "43281dccb17fe4ef2d2fd459de33debf0fbd9294dac9275c0f047c9fe7d9ae5c",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/Adwaita/symbolic/actions/view-refresh-symbolic.svg",
+      "usage": "刷新",
+      "freeKillPath": "image/symbolic/actions/view-refresh-symbolic.svg",
+      "freeKillBlob": "3248fe7278b1fc82f7d0072a249544d9cb8bbf3f",
+      "modified": false
+    }
+  ],
+  "notices": [
+    {
+      "file": "COPYING",
+      "originPath": "COPYING",
+      "gitBlob": "c2e01685a8c0cdf01f0e7577115691e0dbfabc48",
+      "bytes": 453,
+      "sha256": "51f83b2b4e9ed2beebc9b8eed2ecad29314a58ed8c5184b22ad8f9df703d3ce5",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/COPYING"
+    },
+    {
+      "file": "COPYING_LGPL",
+      "originPath": "COPYING_LGPL",
+      "gitBlob": "65c5ca88a67c30becee01c5a8816d964b03862f9",
+      "bytes": 7651,
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/COPYING_LGPL"
+    },
+    {
+      "file": "COPYING_CCBYSA3",
+      "originPath": "COPYING_CCBYSA3",
+      "gitBlob": "fc45d7818de3fa905de9636154d6413ad61d84f2",
+      "bytes": 409,
+      "sha256": "207fe75c396c0ae197c57d42c727163428b6667d98cef3644e41c6f1afe1895f",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/COPYING_CCBYSA3"
+    },
+    {
+      "file": "AUTHORS",
+      "originPath": "AUTHORS",
+      "gitBlob": "a5f5d44d1cbf7eef8e3d57475996b763bbcc1875",
+      "bytes": 902,
+      "sha256": "4462e7cdc9c2f10f209714179c732c56b07344f02156fa414cb8ddde55537399",
+      "source": "https://gitlab.gnome.org/GNOME/adwaita-icon-theme/-/raw/7d2510820199ff7f233511a00895043f3843dbcd/AUTHORS"
+    }
+  ]
+}

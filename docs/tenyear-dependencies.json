@@ -1,0 +1,584 @@
+{
+  "format": 1,
+  "scope": "2026-12-27 tenyear dependencies. Primary entries checked against upstream Lua skill IDs; alternatives are audit-only, excluded from runtime.",
+  "source": {
+    "freekill-core": "61969e9ea932a208682e722b042190176641ef7d",
+    "tenyear": "8a881b9ee3c622170be4c1b98fd511731ebc21a1",
+    "utility": "eb79e51e5c597d37f1650de5b3ef78aa11ddf888",
+    "gamemode": "e1fcc5570973d81077576591046858758fbb7b65"
+  },
+  "repositories": {
+    "yj": {
+      "origin": "https://gitee.com/qsgs-fans/yj.git",
+      "revision": "f704d22aea70558d247ad57bf28e96bb33dcf8ce",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/yj2011/skills/luoying.lua": {
+          "blob": "7fc2c0a4efc6e37a57721df48a36d6f23f6cde02",
+          "bytes": 2544,
+          "expectedSkill": "luoying",
+          "direct": [
+            "ty_ex__caozhi"
+          ],
+          "related": []
+        },
+        "pkg/yj2011/skills/shangshi.lua": {
+          "blob": "47f8a2bf1ea00aa882c6d800ed24c2d0a779ac30",
+          "bytes": 1563,
+          "expectedSkill": "shangshi",
+          "direct": [
+            "ty_ex__zhangchunhua"
+          ],
+          "related": []
+        },
+        "pkg/yj2011/skills/zhichi.lua": {
+          "blob": "f54f66b392ee10f02e71d396a6f2d7c5023a0b8d",
+          "bytes": 1629,
+          "expectedSkill": "zhichi",
+          "direct": [
+            "ty_ex__chengong"
+          ],
+          "related": []
+        },
+        "pkg/yj2012/skills/miji.lua": {
+          "blob": "d4c5fbe1a006af6aa4eff47331c30a494c836a23",
+          "bytes": 1223,
+          "expectedSkill": "miji",
+          "direct": [
+            "ty_ex__wangyi"
+          ],
+          "related": []
+        },
+        "pkg/yj2012/skills/qice.lua": {
+          "blob": "9eea80188afa21e9d2fd5a1a246ca4fafff1d544",
+          "bytes": 1438,
+          "expectedSkill": "qice",
+          "direct": [
+            "ty_ex__xunyou"
+          ],
+          "related": []
+        },
+        "pkg/yj2012/skills/zhenlie.lua": {
+          "blob": "542815e92e591e7c0baa91960d14f3e10db978b5",
+          "bytes": 1555,
+          "expectedSkill": "zhenlie",
+          "direct": [
+            "ty_ex__wangyi"
+          ],
+          "related": []
+        },
+        "pkg/yj2013/skills/juece.lua": {
+          "blob": "894618ef354220e7ef6eb6b1c8cd2d5864a5596a",
+          "bytes": 1907,
+          "expectedSkill": "juece",
+          "direct": [
+            "ty_ex__liru"
+          ],
+          "related": []
+        },
+        "pkg/yj2013/skills/renxin.lua": {
+          "blob": "eaecb630de17d23c4453206789df6b5e4287aa6c",
+          "bytes": 1994,
+          "expectedSkill": "renxin",
+          "direct": [
+            "ty_ex__caochong"
+          ],
+          "related": []
+        },
+        "pkg/yj2013/skills/zongshi.lua": {
+          "blob": "f79f232662cd80e0b58b0be8f2fa78d7234859f1",
+          "bytes": 1800,
+          "expectedSkill": "zongshij",
+          "direct": [
+            "ty_ex__jianyong"
+          ],
+          "related": []
+        },
+        "pkg/yj2014/skills/faen.lua": {
+          "blob": "e90d28ff91d4c8f18d1d3792d4011c823b459685",
+          "bytes": 1569,
+          "expectedSkill": "faen",
+          "direct": [
+            "ty_ex__chenqun"
+          ],
+          "related": []
+        },
+        "pkg/yj2014/skills/qiangzhi.lua": {
+          "blob": "ed969fd87393ac707a91a4142bcba4cc0d96c4e0",
+          "bytes": 3145,
+          "expectedSkill": "qiangzhi",
+          "direct": [
+            "ty_ex__zhangsong"
+          ],
+          "related": []
+        },
+        "pkg/yj2015/skills/huituo.lua": {
+          "blob": "5ee8e5cd25e53a3a4892c1a12d07c848d0cc3728",
+          "bytes": 2433,
+          "expectedSkill": "huituo",
+          "direct": [
+            "ty_ex__caorui"
+          ],
+          "related": []
+        },
+        "pkg/yj2015/skills/qianju.lua": {
+          "blob": "4aa2470d70564c4950fdc9d301b6cafd6cc6f4d0",
+          "bytes": 419,
+          "expectedSkill": "qianju",
+          "direct": [
+            "ty_ex__caoxiu"
+          ],
+          "related": []
+        },
+        "pkg/yj2015/skills/shifei.lua": {
+          "blob": "baa5a2abff8820b2d3114c2188e56603e018a7b9",
+          "bytes": 2774,
+          "expectedSkill": "shifei",
+          "direct": [
+            "ty_ex__guotupangji"
+          ],
+          "related": []
+        },
+        "pkg/yj2015/skills/xingshuai.lua": {
+          "blob": "a17a18cd2fdfaa385ed88c31639ecb65f0362bcb",
+          "bytes": 2549,
+          "expectedSkill": "xingshuai",
+          "direct": [
+            "ty_ex__caorui"
+          ],
+          "related": []
+        },
+        "pkg/yj2015/skills/zhaofu.lua": {
+          "blob": "06d9de25f46a937aec9596e088877c35b159629b",
+          "bytes": 567,
+          "expectedSkill": "zhaofu",
+          "direct": [
+            "ty_ex__sunxiu"
+          ],
+          "related": []
+        },
+        "pkg/yj2015/skills/zuoding.lua": {
+          "blob": "8c76b6379709c5fbd5e44c9f846a4828f5f3f0b1",
+          "bytes": 1831,
+          "expectedSkill": "zuoding",
+          "direct": [
+            "ty_ex__zhongyao"
+          ],
+          "related": []
+        },
+        "pkg/yj2016/skills/huisheng.lua": {
+          "blob": "f2f403b5e23038cc633e365f0fd7b57d57952a45",
+          "bytes": 2279,
+          "expectedSkill": "huisheng",
+          "direct": [
+            "ty__huanghao"
+          ],
+          "related": []
+        },
+        "pkg/yj2016/skills/jishe.lua": {
+          "blob": "fcb67694ea50e991c60e617e3a1d8dc0350be710",
+          "bytes": 2167,
+          "expectedSkill": "jishe",
+          "direct": [
+            "ty__cenhun"
+          ],
+          "related": []
+        },
+        "pkg/yj2016/skills/lianhuo.lua": {
+          "blob": "91e7ec679c89adb1efaaa610763747df037e2c4b",
+          "bytes": 877,
+          "expectedSkill": "lianhuo",
+          "direct": [
+            "ty__cenhun"
+          ],
+          "related": []
+        }
+      }
+    },
+    "SP": {
+      "origin": "https://gitee.com/qsgs-fans/SP.git",
+      "revision": "197491d683712336444cd5b76c8f09865e6934c9",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/sp/skills/bifa.lua": {
+          "blob": "1273fd0d38de9d83a5b42d52bebfc79e8662f447",
+          "bytes": 4991,
+          "expectedSkill": "bifa",
+          "direct": [
+            "ty__chenlin"
+          ],
+          "related": []
+        },
+        "pkg/sp/skills/shenwei.lua": {
+          "blob": "65eac4ad836216e21ae35439d148e78ee398dee9",
+          "bytes": 550,
+          "expectedSkill": "shenwei",
+          "direct": [],
+          "related": [
+            "lvlingqi"
+          ]
+        },
+        "pkg/sp/skills/zhenlue.lua": {
+          "blob": "76badc5606d0f85d9a21eed967ead6307f041675",
+          "bytes": 826,
+          "expectedSkill": "zhenlue",
+          "direct": [
+            "ty__jiaxu"
+          ],
+          "related": []
+        }
+      }
+    },
+    "standard_ex": {
+      "origin": "https://gitee.com/qsgs-fans/standard_ex.git",
+      "revision": "23220132669228bc6a42d8b9ecc1753e3671d42e",
+      "license": "GPL-3.0",
+      "licenseBlob": "818433ecc0e094a4db1023c68b33f24344643ad8",
+      "files": {
+        "pkg/general/skills/biyue.lua": {
+          "blob": "8ae1ed3da66aafb23b86848775d62c56acc4d04a",
+          "bytes": 764,
+          "expectedSkill": "ex__biyue",
+          "direct": [],
+          "related": [
+            "ty__nanhualaoxian"
+          ]
+        },
+        "pkg/general/skills/fanjian.lua": {
+          "blob": "fa7c0c59319997f10fa25311ba0cd240608df6ff",
+          "bytes": 2594,
+          "expectedSkill": "ex__fanjian",
+          "direct": [],
+          "related": [
+            "child__sunquan"
+          ]
+        },
+        "pkg/general/skills/guanxing.lua": {
+          "blob": "0387c16022eb4a2de8167f2a66d54633a3110d73",
+          "bytes": 1153,
+          "expectedSkill": "ex__guanxing",
+          "direct": [],
+          "related": [
+            "gexuan"
+          ]
+        },
+        "pkg/general/skills/jizhi.lua": {
+          "blob": "b3ad1442598575b661ddea1035a5dc374ca9f695",
+          "bytes": 1552,
+          "expectedSkill": "ex__jizhi",
+          "direct": [],
+          "related": [
+            "ty__huangchengyan"
+          ]
+        },
+        "pkg/general/skills/paoxiao.lua": {
+          "blob": "9fc758e212f10cedc4723964630d5b641288096f",
+          "bytes": 1958,
+          "expectedSkill": "ex__paoxiao",
+          "direct": [],
+          "related": [
+            "ty__xiahouba",
+            "ty_ex__guanxingzhangbao"
+          ]
+        },
+        "pkg/general/skills/tuxi.lua": {
+          "blob": "6a960ac17f617e88b805c5aba500aac4641b12b4",
+          "bytes": 1848,
+          "expectedSkill": "ex__tuxi",
+          "direct": [],
+          "related": [
+            "ty__nanhualaoxian"
+          ]
+        },
+        "pkg/general/skills/wusheng.lua": {
+          "blob": "f88994f6b20e61874706188130a512898496b59b",
+          "bytes": 1086,
+          "expectedSkill": "ex__wusheng",
+          "direct": [
+            "ty_sp__guanyu"
+          ],
+          "related": [
+            "ty__guansuo",
+            "ty_ex__guanxingzhangbao"
+          ]
+        },
+        "pkg/general/skills/xunxun.lua": {
+          "blob": "921570965acb39a62174ddad8d09d10947320423",
+          "bytes": 1516,
+          "expectedSkill": "xunxun",
+          "direct": [
+            "ty__lidian"
+          ],
+          "related": [
+            "ty__tangzi"
+          ]
+        },
+        "pkg/general/skills/yiji.lua": {
+          "blob": "5fc840af3a28b0cf8df0631b4e869b4299903436",
+          "bytes": 1090,
+          "expectedSkill": "ex__yiji",
+          "direct": [],
+          "related": [
+            "tymou2__guojia",
+            "tymou__guojia"
+          ]
+        },
+        "pkg/general/skills/yingzi.lua": {
+          "blob": "3291d441cb8033cf713900780bdac99d8716a110",
+          "bytes": 690,
+          "expectedSkill": "ex__yingzi",
+          "direct": [],
+          "related": [
+            "child__sunquan",
+            "gexuan"
+          ]
+        },
+        "pkg/general/skills/zhiheng.lua": {
+          "blob": "5ff56e16d1f53895dc4d86f9aa40a9cfcbb53ba8",
+          "bytes": 2442,
+          "expectedSkill": "ex__zhiheng",
+          "direct": [],
+          "related": [
+            "child__sunquan"
+          ]
+        }
+      }
+    },
+    "shzl": {
+      "origin": "https://gitee.com/qsgs-fans/shzl.git",
+      "revision": "20e0628108ab1a4f17f8f8b7694b5e36e8a01af5",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/fire/skills/bazhen.lua": {
+          "blob": "530e906bf770706cd81dcbe294b4215c51f1c3d4",
+          "bytes": 2485,
+          "expectedSkill": "bazhen",
+          "direct": [],
+          "related": [
+            "ty__huangchengyan"
+          ]
+        },
+        "pkg/forest/skills/benghuai.lua": {
+          "blob": "ad2fd001fb46d5a47e45c87f31bf4ff418e2a0fe",
+          "bytes": 1077,
+          "expectedSkill": "benghuai",
+          "direct": [],
+          "related": [
+            "ty_ex__zhugedan"
+          ]
+        },
+        "pkg/god/skills/gongxin.lua": {
+          "blob": "cea57de4f0a3f8111acf3a0853a2cc9b0a3ac786",
+          "bytes": 1876,
+          "expectedSkill": "gongxin",
+          "direct": [],
+          "related": [
+            "gexuan"
+          ]
+        },
+        "pkg/mountain/skills/guzheng.lua": {
+          "blob": "b9d67c007b0ef395587849dad146fe70e2bcda85",
+          "bytes": 5494,
+          "expectedSkill": "guzheng",
+          "direct": [],
+          "related": [
+            "child__sunquan"
+          ]
+        },
+        "pkg/mountain/skills/tiaoxin.lua": {
+          "blob": "7cf763b594307fc8e6d21c5bc268d07d22222fd5",
+          "bytes": 1710,
+          "expectedSkill": "tiaoxin",
+          "direct": [],
+          "related": [
+            "ty__xiahouba"
+          ]
+        },
+        "pkg/mountain/skills/zhijian.lua": {
+          "blob": "25a27fa6d590715a722074bd9911d723c1af92b5",
+          "bytes": 2055,
+          "expectedSkill": "zhijian",
+          "direct": [],
+          "related": [
+            "child__sunquan"
+          ]
+        },
+        "pkg/thunder/skills/congjian.lua": {
+          "blob": "266c81600d6eb23d32a6b9b022a51c9116008482",
+          "bytes": 1907,
+          "expectedSkill": "congjian",
+          "direct": [],
+          "related": [
+            "ty__tongyuan"
+          ]
+        },
+        "pkg/forest/skills/yinghun.lua": {
+          "blob": "e5f3333e8b71878bd975e62a0747a73f5910461d",
+          "bytes": 3068,
+          "expectedSkill": "yinghun",
+          "direct": [],
+          "related": [
+            "ty__sunyi"
+          ]
+        }
+      }
+    },
+    "ol": {
+      "origin": "https://gitee.com/qsgs-fans/ol.git",
+      "revision": "619c63889cae7033ef752e4c95e356da16f439f9",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/ol_ex/skills/shensu.lua": {
+          "blob": "4b77f2b1c213f758a38f01df0071dd90277aa6fd",
+          "bytes": 3484,
+          "expectedSkill": "ol_ex__shensu",
+          "direct": [],
+          "related": [
+            "ty__xiahouba"
+          ]
+        },
+        "pkg/xinghe/skills/dingcuo.lua": {
+          "blob": "02fe09ca3c72ba30b0bd4d8ac131382f77b4e8c0",
+          "bytes": 1159,
+          "expectedSkill": "dingcuo",
+          "direct": [
+            "ty__yangyi"
+          ],
+          "related": []
+        },
+        "pkg/xinghe/skills/guangao.lua": {
+          "blob": "7908a8a8374c763c9afe56032faf3781cae2a019",
+          "bytes": 3533,
+          "expectedSkill": "guangao",
+          "direct": [
+            "ty__wenqin"
+          ],
+          "related": []
+        },
+        "pkg/xinghe/skills/jiaozi.lua": {
+          "blob": "d91003fe01b6394e1a0cecaf91e518a28f205262",
+          "bytes": 1163,
+          "expectedSkill": "jiaozi",
+          "direct": [
+            "ty__quyi"
+          ],
+          "related": []
+        },
+        "pkg/xinghe/skills/jingong.lua": {
+          "blob": "1f50cf8f456881b425138cc72a554b4f70565014",
+          "bytes": 2039,
+          "expectedSkill": "jingong",
+          "direct": [],
+          "related": [
+            "ty__wangyun"
+          ]
+        },
+        "pkg/xinghe/skills/xiashu.lua": {
+          "blob": "f8a3e181d6a95f3c54308722a2866767b429554a",
+          "bytes": 2831,
+          "expectedSkill": "xiashu",
+          "direct": [
+            "ty__kanze"
+          ],
+          "related": []
+        }
+      }
+    },
+    "mobile": {
+      "origin": "https://gitee.com/qsgs-fans/mobile.git",
+      "revision": "2f21f423486d155b83ab0dcc1de2e6400f1ff6da",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/mobile_sp/skills/guiming.lua": {
+          "blob": "d0a4b91272594ff5a2fbff71e58910612753f011",
+          "bytes": 429,
+          "expectedSkill": "guiming",
+          "direct": [
+            "ty__sunhao"
+          ],
+          "related": []
+        },
+        "pkg/mobile_sp/skills/huaizi.lua": {
+          "blob": "07113e47ddf32813faff7be021842be60a767f3f",
+          "bytes": 378,
+          "expectedSkill": "huaizi",
+          "direct": [
+            "ty__hujinding"
+          ],
+          "related": []
+        },
+        "pkg/mobile_sp/skills/xiefang.lua": {
+          "blob": "9cafe9afe860642d609f2434508b7f7f75dcf1c5",
+          "bytes": 496,
+          "expectedSkill": "xiefang",
+          "direct": [
+            "ty__guansuo"
+          ],
+          "related": []
+        },
+        "pkg/shzl_ex/skills/hunzi.lua": {
+          "blob": "f9aa7b2220443830817582099b7d259f6e2518fd",
+          "bytes": 1072,
+          "expectedSkill": "m_ex__hunzi",
+          "direct": [],
+          "related": [
+            "ty__sunyi"
+          ]
+        },
+        "pkg/shzl_ex/skills/leiji.lua": {
+          "blob": "5e5d7256d23bb79e9f764115db1c2d243204fa8a",
+          "bytes": 2476,
+          "expectedSkill": "ex__leiji",
+          "direct": [],
+          "related": [
+            "ty__nanhualaoxian"
+          ]
+        },
+        "pkg/shzl_ex/skills/tianxiang.lua": {
+          "blob": "13248859692f8c2d53462c7d800afc74efc4e1e7",
+          "bytes": 2986,
+          "expectedSkill": "m_ex__tianxiang",
+          "direct": [],
+          "related": [
+            "ty__daqiaoxiaoqiao"
+          ]
+        }
+      }
+    }
+  },
+  "alternatives": [
+    {
+      "expectedSkill": "jingong",
+      "repo": "mobile",
+      "path": "pkg/mobile_sp/skills/jingong.lua",
+      "blob": "2d426b05f180294d11d618755df292efe0aa54b7",
+      "bytes": 2655
+    },
+    {
+      "expectedSkill": "ex__leiji",
+      "repo": "ol",
+      "path": "pkg/ol_ex/skills/leiji.lua",
+      "blob": "d706cbf5b89bf24bc640acc42e58ad5bea4b2ba4",
+      "bytes": 2294
+    },
+    {
+      "expectedSkill": "congjian",
+      "repo": "ol",
+      "path": "pkg/wende/skills/congjian.lua",
+      "blob": "5cd575057156cd7de5843a1dfbff213870e023ce",
+      "bytes": 1961
+    },
+    {
+      "expectedSkill": "zongshij",
+      "repo": "mobile",
+      "path": "pkg/yj_ex/skills/zongshij.lua",
+      "blob": "b5c2ff180c7550619c9ba1f8fbcadaabcbaa97b2",
+      "bytes": 1729
+    }
+  ]
+}

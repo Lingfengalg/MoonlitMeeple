@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#101e21">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>江月 · 桌游会馆</title>
+<link rel="icon" href="./moon.svg">
+<link rel="stylesheet" href="./portal.css">
+<script type="module" src="./portal.js"></script>
+</head>
+<body>
+<section id="home">
+  <header class="hall-head"><div class="wrap head-in">
+    <a class="brand" href="/"><img src="./moon.svg" width="44" height="44" alt=""><b>江月</b><span>桌游会馆</span></a>
+    <nav aria-label="页面"><button data-nav="home" aria-pressed="true">游戏大厅</button><button data-nav="ranking">桌游榜</button><button data-nav="rooms">本机房间<span id="room-n"></span></button></nav>
+    <span class="signal" id="signal" role="status">连接中</span>
+    <button id="join" class="outline" data-testid="join-room">加入房间</button>
+  </div></header>
+  <main class="wrap">
+    <div id="home-page">
+      <section class="banner">
+        <canvas id="shore" width="1440" height="340" aria-hidden="true" hidden></canvas>
+        <div class="junq"><canvas id="boat" width="740" height="482" aria-hidden="true"></canvas></div>
+        <div class="feature">
+          <div class="eyebrow"><i></i> 会馆新作 <span>经济策略</span></div>
+          <h1>江港行商</h1>
+          <p>四季十二轮。沿江设坊，运货到港，抢下好生意。</p>
+          <div class="feature-act"><button class="solid" data-create="harbor" data-testid="open-harbor">开一桌 <span>→</span></button><small>2 – 4 人　·　可单人练习</small></div>
+        </div>
+        <div class="caption">王希孟　千里江山图 · 局部</div>
+      </section>
+      <div class="bar"><h2 id="shelf-name">今夜选局</h2><div class="filters" id="filter" role="group" aria-label="游戏类型"></div></div>
+      <div class="shelf" id="shelf"></div>
+    </div>
+    <section id="ranking-page" hidden>
+      <div class="bar listbar"><h1>桌游榜</h1><span id="asof"></span></div>
+      <p class="muted" id="rank-copy"></p>
+      <div class="searchbar"><input type="search" placeholder="搜索中文名、英文名或名次" id="find" aria-label="搜索桌游"><label><input type="checkbox" id="ready-only"> 仅看可玩</label></div>
+      <ol class="rank" id="ranking"></ol>
+    </section>
+    <section id="rooms-page" hidden>
+      <div class="bar listbar"><h1>本机房间</h1><button class="outline" id="room-join">输入房间码</button></div>
+      <p class="muted">这里只列出在本机大厅展示的桌游和跑团。私密房间用房间码加入，新月杀请从牌局入口加入。</p>
+      <div id="rooms"></div>
+    </section>
+  </main>
+  <footer class="wrap hall-foot"><span>江月 · 本机版 0.3</span><button type="button" id="low-data" data-testid="low-data" aria-pressed="false">省流背景</button><span>仅在当前电脑开放　·　不连接外部游戏服务</span></footer>
+</section>
+<section id="table" hidden>
+  <header class="desk-head">
+    <div><button class="back" id="leave" data-testid="leave" title="离开房间" aria-label="离开房间">‹</button><b id="game-name"></b></div>
+    <div><span id="match"></span><button id="room-code" data-testid="room-code" title="复制房间码"></button></div>
+    <div><button class="lite" id="rules">玩法</button><span id="who"></span><button class="solid" data-testid="rematch" id="rematch" hidden>再来一局</button></div>
+  </header>
+  <main id="mount"></main>
+</section>
+<dialog id="sheet"><div class="sheet-inner">
+  <button class="x" title="关闭" data-close aria-label="关闭">×</button>
+  <div id="sheet-body"></div>
+</div></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="down" hidden>正在恢复座位…</div>
+</body>
+</html>

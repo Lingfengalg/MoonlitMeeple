@@ -1,0 +1,15 @@
+{
+  "origin": "https://gitee.com/qsgs-fans/ol.git",
+  "revision": "619c63889cae7033ef752e4c95e356da16f439f9",
+  "files": {
+    "LICENSE": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+    "pkg/ol_ex/skills/leiji.lua": "d706cbf5b89bf24bc640acc42e58ad5bea4b2ba4",
+    "pkg/ol_ex/skills/shensu.lua": "4b77f2b1c213f758a38f01df0071dd90277aa6fd",
+    "pkg/wende/skills/congjian.lua": "5cd575057156cd7de5843a1dfbff213870e023ce",
+    "pkg/xinghe/skills/dingcuo.lua": "02fe09ca3c72ba30b0bd4d8ac131382f77b4e8c0",
+    "pkg/xinghe/skills/guangao.lua": "7908a8a8374c763c9afe56032faf3781cae2a019",
+    "pkg/xinghe/skills/jiaozi.lua": "d91003fe01b6394e1a0cecaf91e518a28f205262",
+    "pkg/xinghe/skills/jingong.lua": "1f50cf8f456881b425138cc72a554b4f70565014",
+    "pkg/xinghe/skills/xiashu.lua": "f8a3e181d6a95f3c54308722a2866767b429554a"
+  }
+}

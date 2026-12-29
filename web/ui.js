@@ -1,0 +1,1308 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { icon, emblem, insignia, illustration, portrait, facePicture, cardPicture } from './art.js';
+import { packStatus, openPacks, bitmap } from './pack.js';
+import { createEffects } from './effects.js';
+import { orders,handOrder,gestureIntent,touchDetails,explicitTouchConfirm } from './phone.js';
+
+// Synthetic elements never interpret HTML coming from a room, a card or a skill.
+// State objects supplied by the server are treated as immutable.
+function n(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  for (const part of children.flat()) {
+    if (part == null || part === false) continue;
+    if (part instanceof Node) node.append(part);
+    else if (typeof part === 'object') {
+      for (const [key, value] of Object.entries(part)) {
+        if (value !== false && value != null) node.setAttribute(key, value === true ? '' : String(value));
+      }
+    } else node.append(String(part));
+  }
+  return node;
+}
+const div = (c, ...parts) => n('div', c, ...parts);
+const span = (c, ...parts) => n('span', c, ...parts);
+const string = value => String(value ?? '');
+const same = (a, b) => a != null && b != null && string(a) === string(b);
+const list = values => Array.isArray(values) ? values : [];
+const on = (value, kind) => value ? ' ' + kind : '';
+const sel = (selected) => ({ 'aria-pressed': selected ? 'true' : 'false' });
+const plain = value => string(value)
+  .replace(/<br\s*\/?>/gi, '\n')
+  .replace(/<\/?(?:b|i|u|a|span|font|strong|em|img|p)(?:\s[^>]*)?>/gi, '')
+  .replace(/&(?:nbsp|emsp);/gi, ' ')
+  .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&');
+const keyOf = item => string(item?.key ?? item?.id);
+const nick = p => string(p.name) || '第 ' + p.seat + ' 席';
+const playerName = p => p?.general?.name || p?.name || '待定';
+const playerAt = (s, id) => list(s.players).find(p => same(p.id, id));
+const roleName = p => p.role || '未知';
+const gSkills = gen => list(gen?.skills);
+const pSkills = p => p?.skills == null ? gSkills(p?.general) : list(p.skills);
+const modeNames = { role:'身份局', landlord:'斗地主', duo:'欢乐成双', brawl:'1v2 大乱斗' };
+const modeName = s => list(s.modes).find(m => m.key === s.mode)?.name || modeNames[s.mode] || '身份局';
+const packName = pack => ({tenyear:'十周年', mobile:'手杀',fusion:'手杀＋十周年'})[pack] || '标准武将';
+const brand = () => n('img', 'brand', { src:'./moon.svg', width:38, height:38, alt:'' });
+const asSuit = card => string(card.suit) + string(card.number);
+const cardName = card => (asSuit(card) + ' ' + (card.name || '暗牌')).trim();
+
+function button(action, label, cls = '', glyph, attrs, ...parts) {
+  return n('button', 'btn ' + cls, { type:'button', 'data-testid':action }, attrs,
+    glyph && icon(glyph), label && span('btn-label', label), ...parts);
+}
+function small(action, title, glyph, attrs) {
+  return button(action, '', 'mini', glyph, { title, 'aria-label':title, ...attrs });
+}
+function formSelect(id, value, items, attrs) {
+  return n('select', '', { 'data-testid':id, name:id, ...attrs }, items.map(([key, name]) =>
+    n('option', '', { value:key, selected:same(key, value) }, name)));
+}
+function field(label, control, cls = '') {
+  return n('label', 'field ' + cls, span('field-label', label), control);
+}
+function step(title, note) {
+  return div('step', span('step-jewel'), div('', n('b', '', title), n('p', '', note)));
+}
+function phaseRail(s) {
+  const phases = ['准备', '判定', '摸牌', '出牌', '弃牌', '结束'];
+  const current = plain(s.phase).replace('阶段', '');
+  const identified = phases.indexOf(current);
+  if (identified < 0) {
+    const own = playerAt(s,s.me);
+    const role = own && roleName(own);
+    const reveal = (s.request?.command === 'AskForGeneral' || current === '选将') && role && role !== '未知';
+    return span('phase-note', reveal && span('own-role', { 'data-testid':'my-role' }, '你的身份 · ' + role),
+      s.mode === 'brawl' && current === '选将' ? '选技' : current || '准备开局');
+  }
+  return n('ol', 'phase-rail', { 'aria-label':'回合阶段' }, phases.map((phase, i) =>
+    n('li', on(i < identified, 'past') + on(phase === current, 'active'),
+      { 'aria-current':phase === current ? 'step' : null }, phase)));
+}
+function head(s, valid) {
+  const entry = s.stage === 'lobby', atTable = ['game','over'].includes(s.stage);
+  const status = {online:'本机已连接', connecting:'正在连接', offline:'连接已断开'};
+  return n('header', 'masthead',
+    div('brand-lock', brand(), n(entry ? 'span' : 'h1', 'wordmark', '江月'),
+      entry ? n('a','platform-back',{href:'/', 'data-testid':'portal-home', title:'返回桌游大厅'},icon('back'),'大厅') :
+        div('room-mark', span('mode', modeName(s)), button('copy', '', 'copy', '', { title:'复制房号', 'aria-label':'复制房号 ' + s.code },
+          span('room-code', { 'data-testid':'room-code' }, s.code), icon('copy')))),
+    atTable && div('turn-status',
+      span('round', '第 ', n('b', '', s.round || 1), ' 轮'),
+      phaseRail(s)),
+    div('tools',
+      atTable && div('piles',
+        span('', { title:'牌堆剩余' }, icon('deck'), s.deck ?? '—'),
+        span('', { title:'弃牌堆' }, icon('cards'), s.discard ?? '—')),
+      span('connection ' + valid, { 'data-testid':'connection', title:status[valid] }, span('led'), span('conn-text', status[valid])),
+      atTable && div('motion-tools',
+        button('motion','动效','compact','settings',{ title:'动效设置' }),
+        button('skip-motion','跳过','compact','',{ title:'跳过本次演出 · Esc', disabled:true })),
+      atTable && button('history', '记录', 'compact history-open', 'history', { title:'查看战报' }),
+      entry && button('resources',packStatus(),'compact pack-open','open',{title:'载入新月杀原包，管理本机图像与声音'}),
+      entry && button('catalog', '武将图鉴', 'compact', 'history'),
+      small('help', '操作说明', 'help'),
+      !entry && small('leave', '离开房间', 'leave')));
+}
+
+function entryScene(s, draft, allow) {
+  const create = !draft.join;
+  const modes = list(s.modes).length ? s.modes : [{ key:'role', name:'身份局', size:0 }];
+  const modesForInput = modes.map(m => [m.key, m.name]);
+  const packs = (list(s.packs).length ? s.packs : ['standard', 'tenyear', 'mobile', 'fusion']).map(key => [key, packName(key)]);
+  const mode = modes.find(m => m.key === draft.mode) || modes[0];
+  const size = +mode.size || draft.size;
+  const user = n('input', '', {
+    type:'text', autocomplete:'off', name:'nickname', 'data-testid':'nickname',
+    required:true, maxlength:12, placeholder:'请输入昵称', value:draft.name,
+  });
+  const options = create ? [
+    field('玩法', formSelect('mode', mode.key, modesForInput)),
+    field('人数', formSelect('size', size, [2,3,4,5,6,7,8].map(v => [v, v + ' 人']), { disabled:+mode.size > 0 })),
+    field('武将包', formSelect('pack', draft.pack, packs), mode.key === 'role' ? '' : 'full'),
+    mode.key === 'role' && field('选将', formSelect('selection', draft.selection, [['random','随机候选'],['free','自由点将']])),
+  ] : [
+    field('六位房号', n('input', 'join-code', {
+      type:'text', inputmode:'numeric', pattern:'[0-9]{6}', maxlength:6, required:true,
+      autocomplete:'off', name:'code', 'data-testid':'room-input', placeholder:'000000', value:draft.code,
+    }), 'full'),
+  ];
+
+  return div('lobby',
+    div('ink-title',
+      div('token-line', n('i'), '三国 · 策略卡牌'),
+      n('h1', '', '江月', n('small', 'seal', '牌局')),
+      div('title-sub', 'FreeKill Lua · 本机实验版')),
+    n('form', 'hall framed', { 'data-testid':'lobby' },
+      div('ribbon', span('ribbon-bar'), icon('compass'), span('ribbon-bar')),
+      div('entry-tabs',
+        button('create-tab', '创建房间', on(create, 'active'), '', sel(create)),
+        button('join-tab', '加入房间', on(!create, 'active'), '', sel(!create))),
+      div('entry-fields',
+        field('昵称', user, 'full'), options),
+      n('p', 'entry-note', icon(create ? 'auto' : 'link'),
+        create ? '开局时，未入座的位置由人机补齐。' : '在同一台电脑的另一个浏览器中加入。'),
+      button(create ? 'create' : 'join', create ? '创建房间' : '加入房间', 'primary broad', '',
+        { type:'submit', disabled:!allow }, icon('arrow'))));
+}
+
+function waitingScene(s, allow) {
+  const players = list(s.players);
+  const amHost = same(s.host, s.me);
+  const host = playerAt(s, s.host);
+  const remaining = Math.max(0, s.size - players.length);
+  const seats = Array.from({length:s.size}, (_, slot) => {
+    const p = players.find(a => same(a.seat, slot + 1)) ?? (players[slot]?.seat == null ? players[slot] : undefined);
+    return n('li', 'waiting-seat' + on(!p, 'open') + on(same(p?.id, s.me), 'is-me'),
+      span('seat-no', String(slot+1).padStart(2,'0')),
+      div('insignia', p ? bitmap(same(s.host,p.id)?'ui:owner':'ui:ready','pack-seat') || emblem(same(s.host,p.id) ? 'crown' : 'helm') : icon('seat')),
+      div('waiting-name', n('strong', '', p ? nick(p) : '虚位以待'),
+        span('fine', p ? [same(s.host, p.id) ? '房主' : '玩家', same(p.id, s.me) && ' · 你', p.online === false && ' · 离线'] : '开局补人机')));
+  });
+  return div('waiting',
+    n('section', 'waiting-card framed', { 'data-testid':'room' },
+      div('chapter', span('rule'), n('h2', '', '等候开局'), span('rule')),
+      div('waiting-meta',
+        span('', icon('compass'), modeName(s)),
+        span('', icon('cards'), packName(s.pack)),
+        s.free && span('', icon('eye'), '自由点将'),
+        span('', icon('profile'), players.length, ' / ', s.size, ' 席')),
+      n('ol', 'waiting-seats', { 'data-size':s.size }, seats),
+      s.mode === 'brawl' && n('p','mode-hint','地主选 3 技，农民各选 2 技。肖像只代表座位。'),
+      div('waiting-foot',
+        div('waiting-copy', n('strong', '', '房号 ', s.code),
+          n('p', '', amHost ? (remaining ? '还可加入 ' + remaining + ' 位玩家，开局后停止入座。' : '所有玩家均已入座。') :
+            '等待房主' + (host ? '「' + nick(host) + '」' : '') + '开始游戏。')),
+        button('copy', '复制房号', 'outline', 'copy'),
+        amHost && button('start', '开始游戏', 'primary', '', {disabled:!allow}, icon('arrow')))));
+}
+
+const kingdomNames = {wei:'魏',shu:'蜀',wu:'吴',qun:'群',jin:'晋',god:'神',wild:'野'};
+const kingKey = g=>Object.entries(kingdomNames).find(([k,v])=>g?.kingdom===k||g?.kingdom===v)?.[0]||'unknown';
+const roleKey = role=>({主公:'lord',忠臣:'loyalist',反贼:'rebel',内奸:'renegade',未知:'unknown'}[role]||'');
+const skillPic = sk=>sk?.key && bitmap('skill:'+sk.key,'pack-small');
+const gearPic = (c,judge=false)=>bitmap((judge?'judge:':'equip:')+c.key,'pack-gear') ||
+  (!judge && /马|绝影|赤兔|的卢|大宛|紫骍|爪黄|骅骝|白鹄/.test(c.name)?bitmap('equip:horse','pack-gear'):null);
+function faction(g) {
+  const raw = string(g?.kingdom);
+  const name = kingdomNames[raw] || raw || '待';
+  const color = {魏:'blue', 蜀:'red', 吴:'jade', 群:'violet', 晋:'lilac', 神:'gold'}[name] || 'neutral';
+  return { name, color };
+}
+function vitality(hp, max, dying, g) {
+  const segments = Math.max(0, Math.min(8, Number(max) || 0));
+  return span('vitality' + on(dying || hp <= 1, 'low'), { title:'体力 ' + hp + ' / ' + max },
+    segments > 0 && segments <= 6 && span('jade-bars', { 'aria-hidden':true },
+      Array.from({length:segments}, (_, i) => n('i', i < +hp ? 'full' : 'spent',
+        (i<+hp && g && bitmap('kingdom:'+kingKey(g)+'-magatama','pack-jade')) ||
+        bitmap('hp:'+(i<+hp ? Math.max(1,Math.min(3,Math.ceil(+hp))) : 0),'pack-jade')))),
+    span('vitality-number', hp ?? '—', '/', max || '—'));
+}
+function switchState(skill) {
+  return ['阳','阴'].includes(skill.switchState) ? skill.switchState : '';
+}
+function skillText(skill) {
+  const state = switchState(skill);
+  return (state ? '当前为「' + state + '」。' : '') + plain(skill.desc || skill.description || '暂无说明');
+}
+function medallion(g,p) {
+  const f = faction(g);
+  return span('regalia ' + f.color, { 'aria-hidden':true },
+    span('crest-rays'), span('crest-halo'),
+    g && (bitmap('kingdom:'+kingKey(g)+'-back','pack-plate') || bitmap('photo:'+kingKey(g),'pack-plate')),
+    g ? portrait(g) : bitmap('ui:generalback','pack-plate'),
+    emblem(insignia(g)), span('crest-mist'),
+    g && bitmap('ui:border','pack-edge'),
+    p && (p.chained||p.linked) && bitmap('ui:chain','pack-chain'),
+    p && (p.faceUp===false || p.flipped) && bitmap('ui:turned','pack-turned'),
+    p?.dead && bitmap('death:'+roleKey(roleName(p)),'pack-fate'),
+    p?.dying && !p.dead && bitmap('death:saveme','pack-fate'),
+    span('crest-kingdom', bitmap('kingdom:'+kingKey(g),'pack-crest') || bitmap('frame:'+kingKey(g),'pack-crest') || f.name));
+}
+
+const noteLabels = new Map([['loyalist','忠臣'], ['rebel','反贼'], ['renegade','内奸'], ['clear','清除']]);
+const mayNote = (s,p) => s.stage === 'game' && s.mode === 'role' && !!p
+  && !same(p.id,s.me) && roleName(p) === '未知' && !p.dead;
+function privateNotes(p,marks) {
+  const mark = marks.get(string(p.id));
+  return div('mark-panel',
+    div('mark-caption', n('h3','', '身份猜测'), span('fine','仅本页可见，刷新后清除')),
+    div('mark-options', Array.from(noteLabels, ([key,label]) =>
+      button('role-mark',label,'outline','',{ 'data-id':key, ...sel(mark === key), disabled:key === 'clear' && !mark }))));
+}
+function actorCard(p, s, allow, self = false, mark) {
+  const g = p.general;
+  const canTarget = allow && !!s.request && (p.enabled || p.selected);
+  const token = string(p.id);
+  const active = same(s.turn, p.id);
+  const effects = [p.dying && !p.dead && '濒死', p.dead && '阵亡', p.online === false && !p.ai && '离线',
+    (p.chained || p.linked) && '连环', (p.faceUp === false || p.flipped) && '翻面', p.shield > 0 && '护甲 ' + p.shield].filter(Boolean);
+  const role = roleName(p);
+  const guess = mayNote(s,p) && noteLabels.get(mark);
+  const miniCards = [...list(p.equip), ...list(p.judge)];
+  const indicators = list(p.marks).length + list(p.piles).length;
+  const count = indicators ? '标记和武将牌区共 ' + indicators + ' 项' : '';
+  const playerTitle = [nick(p), playerName(p), role, ...effects, count].filter(Boolean).join(' · ');
+  return div('actor ' + faction(g).color + on(self, ' self') + on(active,' current') + on(p.dead, ' dead') +
+      on(p.dying,' dying') + on(canTarget,' eligible') + on(p.selected, ' chosen'),
+    { 'data-actor':token },
+    button('target','', 'portrait', '', {
+      'data-id':token, 'aria-label':'选择目标 ' + playerTitle, disabled:!canTarget, ...sel(p.selected),
+    },
+      medallion(g,p),
+      span('seat-label', p.seat + '席'),
+      span('role' + on(role === '主公', ' lord') + on(guess,' guessed'),
+        guess ? { title:'自己的猜测 · ' + guess, 'data-testid':'role-guess' } : null,
+        guess ? '猜' + guess[0] : bitmap('role:'+roleKey(role),'pack-role') || (role === '未知' ? '？' : role)),
+      active && span('acting', '行动中'),
+      span('identity',
+        span('actor-main', n('strong', string(g?.name).length > 4 ? 'long-name' : '', g?.name || '待选将'), effects.length > 0 && n('em','effect',effects.join(' '))),
+        span('actor-vitals', vitality(p.hp, p.maxHp, p.dying), span('card-count', bitmap('ui:hand','pack-hand') || icon('cards'), p.handCount ?? 0))),
+      p.selected && span('selected-pin', icon('check'))),
+    button('player-info', '', 'actor-name', '', { title:playerTitle, 'data-id':token, 'aria-label':'查看 ' + playerTitle },
+      p.ai && (bitmap('state:robot','pack-small')||icon('auto')), span('nick', nick(p)), self && span('you', '你'),
+      indicators ? span('condition-meter', { title:count, 'data-testid':'condition-count' }, indicators) : icon('info')),
+    !self && miniCards.length > 0 && button('player-info', '', 'attachments', '', {
+      'data-id':token, title:miniCards.map(cardName).join(' · '), 'aria-label':'查看装备和判定牌',
+    }, miniCards.map(c => span(list(p.judge).includes(c) ? 'judging' : '', gearPic(c,list(p.judge).includes(c)) || string(c.name).charAt(0)))));
+}
+
+function cardFace(c) {
+  const suit = string(c.suit);
+  const red=['♥','♦','红桃','方块'].includes(suit);
+  const symbol={'♥':'heart','♦':'diamond','♠':'spade','♣':'club',红桃:'heart',方块:'diamond',黑桃:'spade',梅花:'club'}[suit];
+  const digit={A:1,J:11,Q:12,K:13}[c.number] || c.number;
+  const art=cardPicture(c) || (!c.key && !c.name ? bitmap('ui:back','pack-card') : null);
+  return span('paper' + on(red,'crimson') + on(art,'with-ink'),
+    art || span('card-art', emblem(illustration(c))),
+    span('pip', n('b','', bitmap('number:'+(red?'red':'black')+'/'+digit,'pack-value') || c.number || ''),
+      span('',bitmap('suit:'+symbol,'pack-value')||suit)),
+    span('card-title' + on(string(c.name).length > 4, ' long'), c.name || '暗牌'),
+    span('card-class', c.type || '手牌'),
+    c.selected && span('selected-pin', icon('check')));
+}
+function playCard(c, s, allow, zone = 'hand') {
+  const can = allow && !!s.request && (c.enabled || c.selected);
+  const id = string(c.id);
+  const name = cardName(c);
+  const equipment = zone === 'equip';
+  const extra = zone === 'extra';
+  const exposed = zone==='hand' && list(playerAt(s,s.me)?.piles).some(group=>
+    group.name==='明置手牌' && list(group.cards).some(face=>same(face.id,c.id)));
+  return div('card-wrap' + on(c.selected, ' chosen') + on(can,' enabled') + on(equipment, ' equipped') + on(extra, ' extra'),
+    { 'data-card':id },
+    button(equipment ? 'equip' : extra ? 'extra-card' : 'hand-card', '', equipment ? 'worn' : 'hand-face', '', {
+      'data-id':id, 'aria-label':name, disabled:!can, ...sel(c.selected),
+    }, equipment ? [gearPic(c), span('', asSuit(c)), span('gear-title', c.name)] : cardFace(c)),
+    extra && span('extra-label', '额外牌'),
+    exposed && span('extra-label', {title:'此手牌所有人可见'},'明置'),
+    small('card-info', '查看 ' + name, 'info', { 'data-id':id }));
+}
+function skillsPane(p, s, allow) {
+  const skills = pSkills(p);
+  return div('skills', { 'aria-label':'武将技能', 'data-keep':'skills' },
+    skills.map(skill => {
+      const can = allow && !!s.request && (skill.enabled || skill.selected);
+      return div('skill-wrap' + on(skill.selected,' chosen') + on(can, ' enabled'), { 'data-skill':keyOf(skill) },
+        button('skill', skill.name || skill.key, 'skill', '', {
+          'data-id':keyOf(skill), disabled:!can, ...sel(skill.selected),
+        }, skillPic(skill), switchState(skill) && span('switch-state', {'data-testid':'switch-state'},switchState(skill))),
+        small('skill-info', '查看技能 ' + skill.name, 'info', { 'data-id':keyOf(skill) }));
+    }),
+    !skills.length && span('muted', '暂无技能'));
+}
+
+function rack(s, allow, order) {
+  const p = playerAt(s, s.me);
+  if (!p) return div('rack');
+  const hand = handOrder(list(s.hand),order);
+  const extra = list(s.extraCards);
+  const equipment = list(p.equip);
+  const pending = list(p.judge);
+  const orderName=orders.find(([key])=>key===order)?.[1];
+  return n('section', 'rack', { 'aria-label':'我的手牌和技能' },
+    actorCard(p, s, allow, true),
+    div('hand-zone',
+      div('hand-top',
+        span('caption', icon('cards'), '手牌 ', hand.length),
+        div('gear-row', { 'data-keep':'gear' },
+          equipment.map(c => playCard(c, s, allow, 'equip')),
+          pending.map(c => button('card-info', '判 · ' + c.name, 'worn judge', '', { 'data-id':c.id },gearPic(c,true)))),
+        !!hand.length && button('fan',order==='deal'?'理牌':orderName+'序','fan-button','cards',
+          {title:'查看所有手牌并调整排序','aria-label':'理牌，当前按'+orderName+'顺序显示'})),
+      div('hand-scroll', { 'data-keep':'hand' },
+        div('hand', extra.map(c => playCard(c, s, allow, 'extra')), hand.map(c => playCard(c, s, allow)),
+          !hand.length && !extra.length && span('bare-hand', '暂无手牌')))),
+    skillsPane(p, s, allow));
+}
+
+function battlefield(s, allow, marks) {
+  const ordered = [...list(s.players)].sort((a, b) => a.seat - b.seat);
+  const me = ordered.findIndex(p => same(p.id, s.me));
+  const peers = me >= 0 ? ordered.slice(me + 1).concat(ordered.slice(0,me)) : ordered;
+  const table = list(s.table);
+  const last = list(s.log).slice(-1)[0];
+  const turn = playerAt(s, s.turn);
+  const recent = table.slice(-5);
+  return div('battlefield', { 'data-peers':peers.length },
+    div('seats', peers.map(p => actorCard(p,s,allow,false,marks.get(string(p.id))))),
+    div('play-area',
+      div('table-mark', { 'aria-hidden':true }, span('orb'), span('dial'), n('i'), n('b')),
+      recent.length ? div('table-cards', { 'aria-label':'处理区' },
+        recent.map(c => button('card-info','','played','',{ 'data-id':c.id, 'aria-label':'查看 ' + cardName(c) },cardFace(c)))) :
+        div('turn-label', span('', turn ? '行动中' : '本局玩法'), n('strong','', turn ? playerName(turn) : modeName(s))),
+      last && button('history', plain(last), 'last-log', 'history')));
+}
+
+function choiceType(c) {
+  return c.general ? 'general' : c.card ? 'card-choice' : 'choice';
+}
+function choiceButton(c, allow) {
+  const type = choiceType(c);
+  const g = c.general;
+  const label = g?.name || c.name || (c.card && cardName(c.card)) || keyOf(c);
+  const attrs = { 'data-id':keyOf(c), disabled:!allow || c.enabled === false, ...sel(c.selected), 'aria-label':label };
+  const order = c.selected && c.order != null ? span('order', c.order) : null;
+  const chosen = on(c.selected,' chosen');
+  const peek = small('choice-info', '查看 ' + label, 'info', { 'data-id':keyOf(c) });
+  if (g) {
+    const f = faction(g);
+    const hits = g.hp ?? g.maxHp;
+    return div('general-choice ' + f.color + chosen, { 'data-choice':keyOf(c) },
+      button(type,'','general','',attrs,
+        medallion(g), n('strong','general-name', label), vitality(hits, g.maxHp || hits,false,g),
+        span('general-skills', gSkills(g).map(sk => span('', sk.name))), c.selected && span('selected-pin', icon('check'))),
+      order, peek);
+  }
+  if (c.card) {
+    return div('card-choice' + chosen, { 'data-choice':keyOf(c) },
+      button(type,'','hand-face','',attrs, cardFace({...c.card, selected:c.selected})), order, peek);
+  }
+  return div('text-choice' + chosen, { 'data-choice':keyOf(c) },
+    button(type, label, 'option', c.selected && 'check', attrs), order, c.desc ? peek : null);
+}
+
+function detailBlock(title, text, mark) {
+  return div('detail', mark && div('detail-art', mark instanceof Node?mark:emblem(mark)), div('detail-main', n('h3','', title), n('p','', plain(text))));
+}
+function generalDetail(g) {
+  if (!g) return detailBlock('等待选将', '角色还未确定。');
+  return div('general-detail', detailBlock(g.name, faction(g).name + ' · 体力 ' + (g.hp ?? g.maxHp ?? '—'), facePicture(g,true)||insignia(g)),
+    gSkills(g).map(skill => detailBlock(skill.name, skillText(skill),skillPic(skill))));
+}
+function cardDetail(c) {
+  return detailBlock(cardName(c), [c.type, plain(c.desc)].filter(Boolean).join(' · '), cardPicture(c)||illustration(c));
+}
+function choiceDetail(c) {
+  if (c.general) return generalDetail(c.general);
+  if (c.card) return c.desc ? div('zone-detail', span('fine', plain(c.desc)),cardDetail(c.card)) : cardDetail(c.card);
+  return detailBlock(c.name || keyOf(c), c.desc || '请选择后确认。');
+}
+// Pile visibility is determined by the viewer-specific server projection.
+function pileDetail(pile) {
+  const cards = list(pile.cards);
+  const count = pile.count ?? cards.length;
+  const hidden = count - cards.length;
+  return div('pile-detail', { 'data-testid':'player-pile' },
+    n('h3','minor',plain(pile.name) || '武将牌区', span('pile-count', count + ' 张')),
+    cards.map(cardDetail),
+    hidden > 0 && n('p','pile-hidden', (cards.length ? '另有 ' : '') + hidden + ' 张牌不可见'));
+}
+function playerDetail(p) {
+  return div('player-detail',
+    detailBlock(playerName(p), [nick(p), roleName(p), p.general && faction(p.general).name,
+      '体力 ' + (p.hp ?? '—') + '/' + (p.maxHp ?? '—'), '手牌 ' + (p.handCount ?? 0),
+      p.dead && '阵亡', !p.dead && p.dying && '濒死', p.shield > 0 && '护甲 ' + p.shield,
+      (p.chained || p.linked) && '连环', (p.faceUp === false || p.flipped) && '翻面'].filter(Boolean).join(' · '), facePicture(p.general,true)||insignia(p.general)),
+    list(p.marks).length > 0 && div('status-marks', { 'data-testid':'player-marks', 'aria-label':'角色标记' },
+      list(p.marks).map(mark => span('status-mark', n('b','',plain(mark.name)),
+        mark.value != null && string(mark.value) !== '' && span('',plain(mark.value))))),
+    list(p.piles).map(pileDetail),
+    pSkills(p).map(skill => detailBlock(skill.name, skillText(skill),skillPic(skill))),
+    list(p.equip).length > 0 && n('h3', 'minor', '装备区'),
+    list(p.equip).map(cardDetail),
+    list(p.judge).length > 0 && n('h3', 'minor', '判定区'),
+    list(p.judge).map(cardDetail));
+}
+
+function logView(s) {
+  const lines = list(s.log);
+  return n('ol','transcript',{ 'data-testid':'log', 'data-keep':'log', 'aria-label':'牌局记录' },
+    lines.map(text => n('li','',plain(text))),
+    !lines.length && n('li','mute','等待开局…'));
+}
+function initialDetail(s) {
+  const p = playerAt(s, s.me);
+  const skill = pSkills(p).find(sk => sk.selected);
+  const chosen = list(s.request?.choices).find(c => c.selected);
+  const card = [...list(s.hand), ...list(s.extraCards), ...list(p?.equip)].find(c => c.selected);
+  if (chosen) return choiceDetail(chosen);
+  if (skill) return detailBlock(skill.name, skillText(skill),skillPic(skill));
+  if (card) return cardDetail(card);
+  if (p?.general) return playerDetail(p);
+  const first = list(s.request?.choices)[0];
+  if (first) return choiceDetail(first);
+  return detailBlock('等候选将','点武将、手牌或技能旁的详情图标查看说明。','standard');
+}
+
+function rollCall(s) {
+  return n('ol','roll-call', {'data-keep':'roster'}, list(s.players).map(p =>
+    n('li', on(same(p.id,s.me),'self-end'),
+      span('seat-no', p.seat + ' 席'),
+      div('roll-name', n('strong','',nick(p)),
+        span('fine', same(p.id,s.me) ? '我' : p.ai ? '人机' : p.online === false ? '离线' : '玩家')),
+      span('public-role', roleName(p) === '未知' ? '未公开' : roleName(p)))));
+}
+function journal(s, choosing) {
+  if (choosing && list(s.request?.choices).some(c => c.general)) {
+    return n('aside','journal',
+      div('journal-heading', icon('profile'), n('h2','','在座玩家'), span('rules-label',packName(s.pack))),
+      rollCall(s),
+      div('journal-heading', icon('history'), n('h2','','战报')),
+      logView(s));
+  }
+  return n('aside', 'journal',
+    div('journal-heading', icon('history'), n('h2','', '战报'), span('rules-label', packName(s.pack))),
+    logView(s),
+    div('journal-heading', icon('eye'), n('h2','', '详情')),
+    div('preview', { 'data-preview':'', 'data-keep':'preview' }, initialDetail(s)));
+}
+function isSeparatePicker(s) {
+  const r = s.request;
+  if (r?.flight || list(r?.arrange).length) return true;
+  if (!r || !list(r.choices).length) return false;
+  const p = playerAt(s,s.me);
+  if (r.command === 'PlayCard' || list(r.inline).length) return false;
+  return ![...list(s.hand), ...list(s.extraCards),...list(s.players),...list(p?.equip),...pSkills(p)].some(i => i.enabled || i.selected);
+}
+
+// Only the engine may change the order of a card or accept a configuration.
+// Counts here describe the server's current rows, even while one is over capacity.
+function arrangeScene(s, allow) {
+  const r = s.request;
+  const rows = list(r.arrange);
+  const active = rows.find(row => row.selected);
+  const lanes = rows.map((row, i) => {
+    const zone = i + 1;
+    const cards = list(r.choices).filter(card => same(card.zone, zone));
+    const name = row.name || '区域 ' + zone;
+    const min = Number.isInteger(row.min) ? row.min : 0;
+    const max = Number.isInteger(row.max) && row.max >= 0 ? row.max : null;
+    const deficit = cards.length < min;
+    const excess = max != null && cards.length > max;
+    const range = max == null ? '至少 ' + min : max === min ? '需 ' + min : '需 ' + min + '–' + max;
+    const label = cards.length + ' 张 · ' + range + ' 张';
+    return div('arrange-lane' + on(row.selected, ' destination') + on(deficit || excess, ' outside'),
+      { 'data-zone':zone, 'aria-label':name },
+      button('arrange-row','','lane-name','', {
+        'data-id':keyOf(row), 'aria-label':'移至' + name + '，' + label, ...sel(row.selected),
+        disabled:!allow || row.enabled === false,
+      },
+        span('lane-title', icon(row.selected ? 'check' : 'deck'), n('strong','',name)),
+        span('lane-count',label),
+        row.selected && span('lane-current', '当前目标')),
+      div('arrange-cards', { 'data-keep':'zone-' + zone },
+        cards.map((c, j) => {
+          const item = choiceButton(c,allow);
+          item.querySelector('.order')?.remove();
+          const face = item.querySelector('button');
+          if (c.enabled === false) face.disabled = true;
+          const dest = active ? '，移到' + active.name : '';
+          const what = c.card ? cardName(c.card) : (c.name || keyOf(c));
+          face.setAttribute('aria-label', name + '第 ' + (j + 1) + ' 张 ' + what + dest);
+          item.append(span('lane-order', { 'aria-hidden':true },j + 1));
+          return item;
+        }),
+        !cards.length && span('empty-lane', row.selected ? '点其他区的牌移到这里' : '此区暂无牌')));
+  });
+  return n('section','arrange', { 'aria-label':'排列卡牌', 'data-testid':'arrange' },
+    div('arrange-title', n('h2','','排列卡牌'), button('inspect-board','查看牌桌','compact','eye')),
+    n('p','arrange-guide', '先选目标区，再点亮起的牌移动。可排序时，点本区的牌可移至末尾。'),
+    div('arrange-lanes', { 'data-keep':'arrange' }, lanes));
+}
+// The skill's label comes from the native dialog. The portrait only illustrates
+// its source and does not change the general or player assigned to this seat.
+function skillCandidate(c,allow) {
+  const item = choiceButton(c,allow);
+  const [owner,...parts] = plain(c.name).split(' · ');
+  if (!owner || !parts.length) return item;
+  const face = item.querySelector('.btn-label');
+  face.replaceChildren(portrait({name:owner}),n('strong','',parts.join(' · ')),
+    span('origin-name',owner));
+  item.classList.add('skill-candidate');
+  return item;
+}
+function kiteScene(r,allow) {
+  const {zones,steps,score,done,failed}=r.flight;
+  const grid=div('kite-grid',{role:'img','aria-label':'御风航路 · 当前高度第 '+steps.at(-1)+' 行','data-testid':'kite-route'});
+  for(let y=1;y<=7;y++)for(let x=0;x<=6;x++){
+    const zone=zones[x-1], here=steps[x]===y, current=here&&x===steps.length-1;
+    const weather=zone?.storm===y?'storm':zone?.star===y?'star':'';
+    const symbols={star:'✦',storm:'☁'};
+    const title=(weather==='star'?'星星':weather==='storm'?'风暴':'')+' 第 '+x+' 步，第 '+y+' 行';
+    grid.append(span('kite-cell '+weather+on(here,'trail')+on(current,'here')+on(x===steps.length,'next'),{title},
+      current?span('kite-diamond'):here?'•':symbols[weather]||''));
+  }
+  return n('section','kite-wrap',{ 'aria-label':'御风 · 引鸢逐星' },
+    div('kite-head',n('strong','','御风 · 引鸢逐星'),span('',steps.length-1+' / 6 步'),span('kite-score','✦ '+score+' / 3')),
+    grid,
+    div('kite-controls',done?span('',failed?'纸鸢落地':'穿过云海'):list(r.choices).map(c=>
+      button('choice',({rise:'↗ ',level:'→ ',dive:'↘ '})[c.key]+c.name,'outline','',{'data-id':c.key,disabled:!allow||!c.enabled}))),
+    n('small','kite-tip','向右飞六步。✦ 可收集，☁ 会让纸鸢落地。得分与后续效果由服务器结算。'));
+}
+function picker(s, allow) {
+  if(s.request.flight)return kiteScene(s.request,allow);
+  if (list(s.request.arrange).length) return arrangeScene(s,allow);
+  const r = s.request;
+  const options = list(r.choices);
+  const generals = options.some(c => c.general);
+  const cards = options.some(c => c.card);
+  const kingdoms = generals && s.mode === 'role' ? list(r.kingdoms) : [];
+  const drafting = s.mode === 'brawl' && r.command === 'CustomDialog' && plain(s.phase) === '选将'
+    && options.every(c => !c.card && !c.general && string(c.name).includes(' · '));
+  const key = generals ? 'generals' : cards ? 'offer-cards' : drafting ? 'draft-skills' : 'options';
+  const preview = options.find(c => c.selected) || options[0];
+  const branches = cards && r.command === 'AskForCardsAndChoice' ? options.filter(c => !c.card) : [];
+  const faces = branches.length ? options.filter(c => c.card) : options;
+  const source = ['AskForCardChosen','AskForPoxi'].includes(r.command) && faces.some(c => c.card && c.desc);
+  return n('section','picker', { 'aria-label':'请选择' },
+    div('picker-title' + on(r.free, ' open-catalog'),
+      r.free && button('pick-general', '从图鉴点将', 'compact', 'history', { disabled:!allow }),
+      div('chapter', span('rule'), n('h2','', generals ? (r.choices[0]?.key?.startsWith('attendant:')?'结党':'点将台') : cards ? '选择牌' : drafting ? '选择出战技能' : '请选择'), span('rule')),
+      button('inspect-board', '查看牌桌', 'compact', 'eye')),
+    div('pick-rail' + on(branches.length || kingdoms.length, ' has-branches'),
+      small('pick-prev', '上一组候选', 'arrow'),
+      div('pick-list ' + key + on(source,' sourced'), { 'data-keep':'choices' }, faces.map(c => {
+        const item = drafting ? skillCandidate(c,allow) : choiceButton(c, allow);
+        if (source && c.card && c.desc) {
+          item.append(span('source-label', {title:plain(c.desc)},plain(c.desc)));
+        }
+        return item;
+      })),
+      small('pick-next', '下一组候选', 'arrow'),
+      kingdoms.length > 0 && div('branches kingdom-choices', {
+        'data-keep':'kingdoms', role:'group', 'aria-label':'选择势力',
+      }, span('fine','势力'), kingdoms.map(c => button('kingdom',c.name,'outline','',{
+        'data-id':keyOf(c), disabled:!allow || c.enabled === false, ...sel(c.selected),
+      }))),
+      branches.length > 0 && div('branches', { 'data-keep':'branches', 'aria-label':'可选操作' },
+        branches.map(c => choiceButton(c,allow)))),
+    div('pick-preview', { 'data-pick-preview':'', 'data-keep':'pick-preview' }, choiceDetail(preview)));
+}
+function choiceCount(r) {
+  if (list(r.arrange).length || !list(r.choices).length || !r.max) return null;
+  if (r.command === 'AskForCardsAndChoice') {
+    return span('choice-count', '已选 ', r.choices.filter(c => c.card && c.selected).length, ' 张');
+  }
+  const amount = r.choices.filter(c => c.selected).length;
+  if (r.max > r.choices.length) return span('choice-count', '已选 ', amount);
+  return span('choice-count', amount, ' / ', r.max);
+}
+function commandPrompt(r) {
+  if (r.prompt) return plain(r.prompt);
+  if (r.command === 'PlayCard') return '选择手牌或技能，再选择目标。';
+  if (r.command === 'AskForGeneral') return '请选择武将。';
+  return '请响应当前询问。';
+}
+function operation(s, allow, looking) {
+  const r = s.request;
+  if (!r) {
+    const turn = playerAt(s,s.turn);
+    return div('operation idle',
+      div('prompt', icon('turn'), span('', s.stage === 'over' ? '本局结束' :
+        turn ? '等待「' + playerName(turn) + '」行动' : '等待其他玩家…')),
+      s.stage === 'over' && button('result-open', '查看结算', 'primary', 'trophy'));
+  }
+  const row = !isSeparatePicker(s) ? [...list(r.choices), ...list(r.inline)] : [];
+  const play = r.command === 'PlayCard';
+  const selected = list(r.choices).some(c => c.selected);
+  const arranging = list(r.arrange).length > 0;
+  return div('operation active', { 'data-request':r.id, 'data-command':r.command },
+    row.length > 0 && div('inline-choices', { 'data-keep':'choices' }, row.map(c => choiceButton(c, allow))),
+    div('prompt', icon('compass'), span('', { 'data-testid':'prompt' }, commandPrompt(r), r.fallback && !string(r.prompt).includes('代我选择') && '　这项询问请点「代我选择」。'),
+      choiceCount(r),
+      Number.isFinite(r.remainingMs) && span('countdown', { role:'timer', 'aria-live':'off', 'data-testid':'countdown' })),
+    div('actions',
+      looking && button('inspect-board', '返回选择', 'outline', 'eye'),
+      button('trust', '代我选择', 'delegate','auto', { disabled:!allow, title:'仅由服务端处理当前一次询问' }),
+      play && button('end', '结束出牌','outline','',{disabled:!allow}),
+      button('cancel', r.cancelLabel || '取消','outline','',{disabled:!allow || !r.cancel}),
+      button('confirm', r.okLabel || (play ? '确定出牌' : arranging ? '确认排列' : '确定'), 'primary','', {
+        disabled:!allow || !r.ok, 'aria-label':r.okLabel || (play ? '确定出牌' : arranging ? '确认排列' : selected ? '确定选择' : '确定'),
+      })));
+}
+function gameScene(s, allow, looking, marks, order) {
+  const separate = isSeparatePicker(s);
+  const choose = separate && !looking;
+  return div('game' + on(choose, ' picking'),
+    div('table-area',
+      choose ? picker(s,allow) : battlefield(s,allow,marks),
+      operation(s,allow,separate && looking),
+      !choose && rack(s,allow,order)),
+    journal(s,choose));
+}
+
+function summary(p) {
+  if (!p.stats) return null;
+  const fields = [['turn','回合'], ['damage','伤害'], ['damaged','承伤'], ['kill','击杀'], ['draw','摸牌']];
+  const known = fields.filter(([key]) => Number.isFinite(p.stats[key]));
+  if (!known.length) return null;
+  return div('scores', known.map(([key,label]) => span('', label, n('b','',p.stats[key]))));
+}
+function resultScene(s, allow) {
+  const winners = list(s.winners);
+  const amHost = same(s.host,s.me);
+  const hasWon = p => winners.some(id => same(id,p.id));
+  const won = winners.some(id => same(id,s.me));
+  return div('results', { 'data-testid':'result' },
+    div('result-title', emblem(won ? 'crown' : 'standard'), n('h2', '', winners.length ? won ? '获胜' : '惜败' : '本局结束')),
+    n('p', 'result-meta', modeName(s), ' · ', packName(s.pack), ' · ', s.round || 1, ' 轮'),
+    n('ol','standings', list(s.players).map(p =>
+      n('li',on(hasWon(p), 'victor') + on(same(s.me,p.id), ' self-end'),
+        span('seat-no', p.seat + ' 席'), span('rank-name', playerName(p)), span('rank-nick', nick(p)),
+        span('end-role', roleName(p)), span('outcome', hasWon(p) ? '胜' : winners.length ? '负' : '—'), summary(p)))),
+    !amHost && n('p','entry-note','等待房主再开一局，或离开房间。'),
+    div('result-actions',
+      button('leave','离开房间','outline','leave'),
+      button('close','查看牌桌','outline','eye'),
+      amHost && button('rematch','再来一局','primary','redo',{disabled:!allow})));
+}
+function helpScene() {
+  return div('instructions',
+    step('创建或加入', '各自在同一台电脑的独立浏览器窗口进入本机服务，用六位房号加入。房主开局后，空席由人机补齐。'),
+    step('1v2 大乱斗', '地主选 3 个技能，农民各选 2 个技能。肖像只代表座位。'),
+    step('原包', '在建房页面点原包，选择你有权使用的新月杀原包文件夹或图片 ZIP，检查覆盖情况。上方原包优先，未导入时使用原有示意图。'),
+    step('选择武将', '点击武将查看技能，选中后点确定。身份局可在建房时选择自由点将，再从图鉴挑选。能指定势力时，选将牌下方会显示势力选项。'),
+    step('出牌与响应', '先选亮起的牌或技能，再依提示选择目标，最后点确定。可用鼠标拖牌，或在手机上向上拖牌到角色。引擎判定可选目标后仍需点确定。点击选中项可撤选。点击结束出牌进入后续阶段。'),
+    step('理牌与长按', '点「理牌」放大手牌，按类别、花色或点数整理。横滑保留滚动，长按手牌、武将和技能可以看详情。排序和身份猜测都只保留到本局结束。'),
+    step('牌桌动效', '点顶部的动效调整速度或关闭。点跳过或按 Esc 清除本次演出。判定与改判结果保留在战报，护甲等效果可能让伤害与体力变化不同。'),
+    step('查看详情', '点击卡牌、技能旁的详情图标，或点玩家昵称查看状态。桌面端也可悬停预览。手牌区和选将区可以横向滚动。'),
+    step('排列卡牌', '观星等询问中，先点区域名，再点亮起的牌移入该区。可排序时，点本区的牌可将它移到末尾。满足各区数量要求后确认。'),
+    step('身份猜测', '在身份局点其他玩家的昵称，标记你猜测的身份。标记只在这个页面显示，刷新或开新局时清除。'),
+    step('代我选择', '只处理当前一次询问，请留意后续提示。'),
+    step('本机实验版', '采用 FreeKill Lua 规则，十周年、手杀均为实验性选项。混选支持两个扩展的已接入武将。声音默认关闭，仅供本机测试。'));
+}
+
+// Only pointer geometry is drawn here. A hovered portrait does not imply eligibility.
+function dragCue(parent, x, y) {
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const layer = svg('svg');
+  layer.setAttribute('class','aim-line');
+  layer.setAttribute('aria-hidden','true');
+  const line = svg('path');
+  const arrow = svg('path');
+  const origin = svg('circle');
+  origin.setAttribute('cx',x);
+  origin.setAttribute('cy',y);
+  origin.setAttribute('r',4);
+  arrow.setAttribute('d','M0 0-17 7-12 0-17-7Z');
+  layer.append(line,origin,arrow);
+  parent.append(layer);
+  return {
+    move(x2,y2) {
+      const angle = Math.atan2(y2 - y,x2 - x) * 180 / Math.PI;
+      line.setAttribute('d','M' + x + ' ' + y + 'L' + x2 + ' ' + y2);
+      arrow.setAttribute('transform','translate(' + x2 + ' ' + y2 + ') rotate(' + angle + ')');
+    },
+    remove() { layer.remove(); },
+  };
+}
+
+// The browser submits intentions only. No local turn, target or card legality is computed.
+function mount(root, send) {
+  const stage = div('stage');
+  const modal = n('dialog', 'sheet framed');
+  const note = div('toast', { role:'status', hidden:true });
+  const live = div('screen-reader', { role:'status', 'aria-live':'polite' });
+  root.replaceChildren(stage,modal,note,live);
+  const fx = createEffects(root,stage,modal,cardFace);
+  const draft = { name:'', size:5, pack:'standard', mode:'role', code:'', join:false, selection:'random' };
+  // A private, in-memory notebook. Never add it to a socket message or saved state.
+  const marks = new Map();
+  let s = { stage:'lobby' };
+  let link = 'connecting';
+  let looking = false;
+  let pane = null;
+  let timer, pending = false;
+  let revision = 0;
+  let clockTimer, feedbackTimer, deadline = 0, compareNext = false;
+  let drag = null, pendingDrop = null, suppressClick = false, handSort='deal';
+  explicitTouchConfirm(stage);
+  const cancelLongPress=touchDetails(stage,(action,id)=>{
+    if (modal.open||pending||drag?.cue) return;
+    clearDrag();
+    show(action,id);
+  });
+  const ready = () => link === 'online';
+  const myself = () => playerAt(s,s.me);
+  const choices = () => [...list(s.request?.choices), ...list(s.request?.inline)];
+  const cards = () => [...list(s.hand), ...list(s.extraCards), ...list(s.table), ...list(myself()?.equip), ...list(myself()?.judge)];
+  const match = (items, id) => items.find(x => same(keyOf(x), id));
+  const byCard = id => cards().find(c => same(c.id,id));
+
+  function notice(message, delay = 4600) {
+    clearTimeout(timer);
+    note.textContent = plain(message);
+    note.hidden = !message;
+    (modal.open ? modal : root).append(note);
+    timer = setTimeout(() => { note.hidden = true; }, delay);
+  }
+  function error(message) {
+    clearDrag();
+    pendingDrop = null;
+    pending = false;
+    root.removeAttribute('aria-busy');
+    notice(message || '操作未完成，请重试。');
+  }
+  function dispatch(data) {
+    if (!ready()) return error('尚未连接到本机服务。');
+    if (pending) return;
+    pending = true;
+    root.setAttribute('aria-busy','true');
+    const current = revision;
+    try {
+      const sent = send(data);
+      if (sent?.catch) sent.catch(e => { if (revision === current) error(e.message); });
+    } catch (e) { error(e.message); }
+  }
+  function act(kind, value) {
+    if (!s.request || s.stage !== 'game') return;
+    const message = { type:'act', requestId:s.request.id, kind };
+    if (value !== undefined) message.value = value;
+    dispatch(message);
+  }
+  function clearDrag() {
+    const gesture = drag;
+    drag = null;
+    if (!gesture) return;
+    gesture.cue?.remove();
+    gesture.actor?.classList.remove('aimed');
+    gesture.button.classList.remove('aim-source');
+    if (stage.hasPointerCapture(gesture.pointer)) stage.releasePointerCapture(gesture.pointer);
+  }
+  function sameWindow(gesture) {
+    return ready() && !pending && !modal.open && s.stage === 'game'
+      && same(gesture.code,s.code) && same(gesture.me,s.me)
+      && same(gesture.windowId,s.request?.windowId) && gesture.command === s.request?.command;
+  }
+  function targetDrop(gesture) {
+    if (!sameWindow(gesture)) return;
+    const card = list(s.hand).find(c => same(c.id,gesture.cardId));
+    if (!card?.selected) return;
+    const player = playerAt(s,gesture.targetId);
+    if (!player || player.selected) return;
+    if (player.enabled) act('target',player.id);
+    else notice('这名角色暂时不能选择，请按提示继续。');
+  }
+  function hitActor(event) {
+    const actor = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-actor]');
+    return actor && stage.contains(actor) ? actor : null;
+  }
+  // Upward swipes and mouse drags can highlight a target, never confirm a play.
+  // Target validation always waits for the card's own authoritative update.
+  stage.addEventListener('pointerdown',event => {
+    if(!event.isPrimary||event.button!==0){clearDrag();return;}
+    suppressClick=false;
+    clearDrag();
+    const button = event.target.closest('[data-testid=hand-card]:enabled');
+    if (!button || pending || !ready() || s.request?.windowId == null || modal.open) return;
+    drag = { touch:event.pointerType!=='mouse', pointer:event.pointerId, x:event.clientX, y:event.clientY, button,
+      cardId:button.dataset.id, code:s.code, me:s.me, command:s.request.command,
+      windowId:s.request.windowId, requestId:s.request.id };
+  });
+  window.addEventListener('pointermove',event => {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    if (!(event.buttons & 1) || !sameWindow(drag)) return clearDrag();
+    if (!drag.cue) {
+      const intent=gestureIntent(drag,event);
+      if(intent==='wait') return;
+      cancelLongPress();
+      suppressClick = true;
+      if(intent==='scroll') return clearDrag();
+      stage.setPointerCapture(event.pointerId);
+      drag.button.classList.add('aim-source');
+      drag.cue = dragCue(root,drag.x,drag.y);
+    }
+    const actor = hitActor(event);
+    if (drag.actor !== actor) {
+      drag.actor?.classList.remove('aimed');
+      drag.actor = actor;
+      actor?.classList.add('aimed');
+    }
+    drag.cue.move(event.clientX,event.clientY);
+  });
+  window.addEventListener('pointerup',event => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const gesture = drag;
+    clearDrag();
+    if (!gesture.cue || !sameWindow(gesture) || !same(gesture.requestId,s.request.id)) return;
+    const actor = hitActor(event);
+    if (!actor) return;
+    const card = list(s.hand).find(c => same(c.id,gesture.cardId));
+    if (!card || !(card.selected || card.enabled)) return;
+    const intent = { code:gesture.code, me:gesture.me, command:gesture.command,
+      windowId:gesture.windowId, cardId:card.id, targetId:actor.dataset.actor };
+    if (card.selected) return targetDrop(intent);
+    pendingDrop = intent;
+    act('card',card.id);
+  }, true);
+  window.addEventListener('pointercancel',clearDrag);
+  window.addEventListener('blur',() => { clearDrag(); pendingDrop = null; });
+  window.addEventListener('keydown',event => {
+    if (event.key === 'Escape') { clearDrag(); pendingDrop = null; fx.skip(); }
+  });
+  stage.addEventListener('click',event => {
+    if (suppressClick && event.detail) {
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
+
+  function selectedPanel(action,id) {
+    if (action==='fan' && s.stage==='game') {
+      const hand=handOrder(list(s.hand),handSort);
+      if(!hand.length)return;
+      const count=hand.filter(c=>c.selected).length;
+      return ['理牌 · '+hand.length+' 张'+(count?'　已选 '+count:''),div('fan',
+        div('fan-tools',{'aria-label':'手牌显示顺序'},orders.map(([key,text])=>
+          button('fan-order',text,'','',{'data-id':key,...sel(handSort===key)}))),
+        n('p','fan-guide',s.request?'点击亮牌返回牌桌选择目标。调序只改变自己的画面。':'可以查看或整理手牌。调序只改变自己的画面。'),
+        div('fan-grid',hand.map(c=>div('fan-card',
+          button('fan-card','','fan-pick','',{'data-id':c.id,'aria-label':cardName(c),
+            disabled:!(ready()&&!pending&&s.request&&(c.enabled||c.selected)),...sel(c.selected)},cardFace(c)),
+          button('card-info','详情','fan-info','info',{'data-id':c.id,'aria-label':'查看 '+cardName(c)})))) )];
+    }
+    if (action === 'card-info') {
+      const c = byCard(id);
+      if (c) return ['卡牌详情', cardDetail(c)];
+    }
+    if (action === 'choice-info') {
+      const option = match(choices(),id);
+      if (option) return ['选项详情', choiceDetail(option)];
+    }
+    if (action === 'skill-info') {
+      const skill = match(pSkills(myself()),id);
+      if (skill) return ['技能详情', detailBlock(skill.name, skillText(skill),skillPic(skill))];
+    }
+    if (action === 'player-info') {
+      const p = playerAt(s,id);
+      if (p) return ['玩家详情',div('player-inspect', mayNote(s,p) && privateNotes(p,marks), playerDetail(p))];
+    }
+    if (action === 'motion') {
+      const {selected,reduced,supported,modes} = fx.options();
+      const captions = {normal:'牌面飞出、技能亮起与判定翻牌', fast:'缩短演出，省去连线和粒子', off:'仅看牌桌状态和战报'};
+      return ['牌桌动效',div('motion-settings',
+        n('p','motion-intro','演出期间仍可操作。点「跳过」或按 Esc 可立即结束本次演出。'),
+        modes.map(([key,name]) => button('motion-option',name,'motion-option','',
+          {'data-id':key,...sel(selected === key)}, span('motion-description',captions[key]),
+          selected === key && icon('check'))),
+        n('p','fine',!supported ? '浏览器未提供动效支持，已自动关闭。' :
+          reduced ? '系统已开启减少动态效果。系统设置优先，偏好会为你保留。' : '偏好仅保存在本机浏览器。'))];
+    }
+    if (action === 'help') return ['操作说明', helpScene()];
+    if (action === 'history') return ['战报 · 牌堆 ' + (s.deck ?? '—') + ' · 弃牌 ' + (s.discard ?? '—'),logView(s)];
+    if (action === 'leave') return ['离开房间',div('leave-confirm',
+      n('p','', '牌局尚未结束，确定要离开当前房间吗？'),
+      div('result-actions',button('close','返回牌桌','outline'), button('leave-now','确定离开','primary')))];
+    if (action === 'result' && s.stage === 'over') return ['结算',resultScene(s,ready())];
+    return null;
+  }
+  function hide() {
+    pane = null;
+    if (modal.open) modal.close();
+    if (modal.contains(note)) root.append(note);
+  }
+  function show(action,id) {
+    const panel = selectedPanel(action,id);
+    if (!panel) return hide();
+    pane = { action,id };
+    const oldScroll = modal.querySelector('.sheet-body')?.scrollTop || 0;
+    const log = modal.querySelector('.transcript');
+    const logPos = log && log.scrollHeight - log.scrollTop - log.clientHeight > 20 ? log.scrollTop : null;
+    const [title,body] = panel;
+    modal.setAttribute('aria-label',title);
+    modal.dataset.pane = action;
+    modal.replaceChildren(div('sheet-head', n('h2','',title), small('close','关闭','close')),
+      div('sheet-body',body));
+    if (!modal.open) modal.showModal();
+    else modal.querySelector('.sheet-body').scrollTop = oldScroll;
+    if (action === 'history') body.scrollTop = logPos ?? body.scrollHeight;
+  }
+  function snapshot() {
+    const before = new Map();
+    for (const box of stage.querySelectorAll('[data-keep]')) {
+      before.set(box.dataset.keep, {
+        x:box.scrollLeft, y:box.scrollTop,
+        end:box.scrollHeight - box.scrollTop - box.clientHeight <= 22,
+      });
+    }
+    const focus = document.activeElement;
+    const ref = stage.contains(focus) && focus.hasAttribute('data-testid') ?
+      { name:focus.dataset.testid, id:focus.dataset.id, start:focus.selectionStart, end:focus.selectionEnd } : null;
+    return () => {
+      for (const box of stage.querySelectorAll('[data-keep]')) {
+        const old = before.get(box.dataset.keep);
+        box.scrollLeft = old?.x ?? 0;
+        box.scrollTop = box.dataset.keep === 'log' && (!old || old.end) ? box.scrollHeight : old?.y ?? 0;
+      }
+      if (ref && !modal.open) {
+        const next = Array.from(stage.querySelectorAll('[data-testid]')).find(node =>
+          node.dataset.testid === ref.name && node.dataset.id === ref.id);
+        next?.focus({ preventScroll:true });
+        if (next?.setSelectionRange && ref.start != null) next.setSelectionRange(ref.start,ref.end);
+      }
+    };
+  }
+  function syncPicker() {
+    const rail = stage.querySelector('.pick-rail');
+    if (!rail) return;
+    const row = rail.querySelector('.pick-list');
+    rail.classList.toggle('scrolling', row.scrollWidth > rail.clientWidth + 2);
+    rail.querySelector('[data-testid=pick-prev]').disabled = row.scrollLeft < 1;
+    rail.querySelector('[data-testid=pick-next]').disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+  }
+  // The deadline is a display hint. On expiry wait for the server and send nothing.
+  // Recompute from monotonic time so background tab throttling cannot add time.
+  function updateClock() {
+    clearTimeout(clockTimer);
+    const clock = stage.querySelector('[data-testid=countdown]');
+    if (!clock) return;
+    const ms = deadline - performance.now();
+    const seconds = Math.max(0,Math.ceil(ms / 1000));
+    const value = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
+    clock.classList.toggle('urgent', ms > 0 && ms < 15000);
+    clock.classList.toggle('elapsed', !seconds);
+    const label = seconds ? '剩余 ' + value : '等待引擎';
+    if (clock.textContent !== label) clock.textContent = label;
+    if (seconds) clockTimer = setTimeout(updateClock, Math.max(18, ms - (seconds - 1) * 1000 + 5));
+  }
+  function paint() {
+    cancelLongPress();
+    clearDrag();
+    const restore = snapshot();
+    root.dataset.stage = s.stage;
+    root.dataset.link = link;
+    const scene = s.stage === 'lobby' ? entryScene(s,draft,ready()) :
+      s.stage === 'room' ? waitingScene(s,ready()) : gameScene(s,ready(),looking,marks,handSort);
+    stage.replaceChildren(...[head(s,link),scene,
+      ['lobby','room'].includes(s.stage) && n('footer', 'foot',
+        span('', '仅限本机'), span('foot-glyph'), span('', '声音由本机管理')),
+      link !== 'online' && s.stage !== 'lobby' && div('link-alert', { role:'status' },
+        link === 'connecting' ? '正在连接本机服务…' : '本机连接已断开，等待重连。')].filter(Boolean));
+    updateClock();
+    restore();
+    syncPicker();
+    fx.sync();
+    // A response can arrive between pressing and releasing a confirmation button.
+    // This particular sheet is static until the room or game stage changes.
+    if (pane && pane.action !== 'leave') show(pane.action,pane.id);
+  }
+  // Adjacent snapshots can cover many events. A number is the net HP change,
+  // never an inferred damage source or a claim about which card caused it.
+  function boardFeedback(previous) {
+    const lines = [];
+    const hints = [];
+    const fresh = [];
+    for (const actor of stage.querySelectorAll('[data-actor]')) {
+      const id = actor.dataset.actor;
+      const before = playerAt(previous,id);
+      const after = playerAt(s,id);
+      if (!same(before?.general?.key,after?.general?.key) ||
+          !Number.isFinite(before.hp) || !Number.isFinite(after.hp) || before.hp === after.hp) continue;
+      const delta = after.hp - before.hp;
+      const amount = (delta > 0 ? '+' : '−') + Math.abs(delta);
+      const hint = span('hp-change' + on(delta > 0,' gain'), { 'aria-hidden':true, 'data-testid':'hp-change' }, amount);
+      actor.querySelector('.portrait').append(hint);
+      hints.push(hint);
+      lines.push(playerName(after) + '体力' + (delta > 0 ? '增加' : '减少') + Math.abs(delta));
+    }
+    const before = list(previous.table).at(-1);
+    const after = list(s.table).at(-1);
+    if (after && (!before || !same(before.id,after.id) || before.key !== after.key ||
+                  list(previous.table).length !== list(s.table).length)) {
+      const face = stage.querySelector('.played:last-child .paper');
+      if (face) fresh.push(face);
+    }
+    const oldHand = new Set(list(previous.hand).map(card => string(card.id)));
+    for (const button of stage.querySelectorAll('[data-testid=hand-card]')) {
+      if (!oldHand.has(button.dataset.id)) fresh.push(button);
+    }
+    for (const item of fresh) item.classList.add('just-arrived');
+    if (hints.length || fresh.length) feedbackTimer = setTimeout(() => {
+      for (const hint of hints) hint.remove();
+      for (const item of fresh) item.classList.remove('just-arrived');
+    }, 1350);
+    return lines.join('。');
+  }
+  function render(next) {
+    if (!next || !['lobby','room','game','over'].includes(next.stage)) return error('收到无法识别的牌局状态。');
+    const previous = s;
+    const origins = fx.capture(next);
+    clearTimeout(feedbackTimer);
+    const stageChanged = next.stage !== s.stage || !same(next.code,s.code) && !!(next.code || s.code);
+    const requestChanged = next.request?.id !== s.request?.id;
+    if (stageChanged || requestChanged) looking = false;
+    if (stageChanged) {marks.clear();handSort='deal';}
+    for (const id of marks.keys()) {
+      if (!mayNote(next,playerAt(next,id))) marks.delete(id);
+    }
+    if (stageChanged || (requestChanged && !['history', 'leave'].includes(pane?.action))) hide();
+    s = next;
+    deadline = Number.isFinite(s.request?.remainingMs) ? performance.now() + s.request.remainingMs : 0;
+    revision++;
+    pending = false;
+    root.removeAttribute('aria-busy');
+    if (stageChanged) {
+      note.hidden = true;
+      document.title = s.stage === 'lobby' ? '江月 · 牌局' : '江月 · ' + modeName(s) + ' ' + s.code;
+    }
+    paint();
+    if (stageChanged && s.stage === 'over') show('result');
+    // Consume once, after the server has marked the card selected and returned
+    // the legal targets. Never carry an intent into a new prompt or another seat.
+    const intent = pendingDrop;
+    pendingDrop = null;
+    if (intent && !stageChanged) targetDrop(intent);
+    const report = compareNext && !stageChanged && same(s.me,previous.me) && s.stage === 'game' &&
+      previous.round > 0 && s.round > 0 ? boardFeedback(previous) : '';
+    fx.render(previous,s,compareNext && ready(),origins);
+    compareNext = ready();
+    const promptChanged = stageChanged || s.request?.prompt !== previous.request?.prompt ||
+      (s.request?.windowId != null ? !same(s.request.windowId,previous.request?.windowId) : requestChanged);
+    if (promptChanged || report) {
+      const text = s.request ? commandPrompt(s.request) :
+        s.stage === 'game' ? '等待其他玩家' : s.stage === 'over' ? '本局结束' : '';
+      live.textContent = [report,promptChanged && text].filter(Boolean).join('。');
+    }
+  }
+  function connection(value) {
+    if (!['online','connecting','offline'].includes(value)) return;
+    if (link === value) return;
+    link = value;
+    if (link !== 'online') {
+      fx.skip();
+      compareNext = false;
+      pendingDrop = null;
+      pending = false;
+      root.removeAttribute('aria-busy');
+    }
+    paint();
+  }
+  async function copyRoom() {
+    try {
+      await navigator.clipboard.writeText(string(s.code));
+      notice('房号已复制');
+    } catch {
+      const code = stage.querySelector('.room-code');
+      if (code) window.getSelection()?.selectAllChildren(code);
+      notice('请手动复制房号 ' + s.code);
+    }
+  }
+  function fillDraft(form) {
+    const fields = form.elements;
+    draft.name = fields.nickname.value;
+    if (fields.code) draft.code = fields.code.value;
+    if (fields.mode) draft.mode = fields.mode.value;
+    if (fields.pack) draft.pack = fields.pack.value;
+    if (fields.selection) draft.selection = fields.selection.value;
+    if (fields.size && !fields.size.disabled) draft.size = Number(fields.size.value);
+  }
+  root.addEventListener('input', event => {
+    const form = event.target.form;
+    if (form) fillDraft(form);
+  });
+  root.addEventListener('change',event => {
+    const form = event.target.form;
+    if (!form) return;
+    fillDraft(form);
+    if (event.target.name === 'mode') paint();
+  });
+  root.addEventListener('submit',event => {
+    event.preventDefault();
+    const form = event.target;
+    fillDraft(form);
+    const name = draft.name.trim();
+    if (!name || [...name].length > 12) return error('请输入 1 到 12 个字的昵称。');
+    if (draft.join) {
+      if (!/^[0-9]{6}$/.test(draft.code)) return error('请输入六位房号。');
+      dispatch({ type:'join', code:draft.code, name });
+    } else {
+      const size = Number(form.elements.size.value);
+      const free = draft.mode === 'role' && draft.selection === 'free';
+      dispatch({ type:'create', name, size, mode:draft.mode, pack:draft.pack, free });
+    }
+  });
+  root.addEventListener('click',event => {
+    const b = event.target.closest('button');
+    if (!b || b.disabled || b.type === 'submit') return;
+    const { testid:action, id } = b.dataset;
+    switch (action) {
+      case 'create-tab': case 'join-tab':
+        draft.join = action === 'join-tab';
+        paint();
+        return;
+      case 'copy': return copyRoom();
+      case 'motion': fx.skip(); return show('motion');
+      case 'motion-option': fx.choose(id); hide(); return;
+      case 'skip-motion': fx.skip(); return;
+      case 'resources': return openPacks().catch(()=>notice('原包管理器未能载入，请刷新后重试。'));
+      case 'catalog': return window.dispatchEvent(new Event('jiangyue-catalog'));
+      case 'pick-general': {
+        if (!s.request?.free || !ready()) return;
+        const requestId = s.request.id;
+        const pick = key => {
+          if (!same(s.request?.id, requestId) || !s.request?.free) return error('本次点将已经结束。');
+          const row = stage.querySelector('.pick-list');
+          if (row) {
+            // Existing candidates remain in their original slot. New ones are
+            // inserted at the start by the server. Preserve that position on repaint.
+            const shown = [...row.querySelectorAll('[data-choice]')].find(node => same(node.dataset.choice,key));
+            if (!shown) row.scrollLeft = 0;
+            else {
+              const card = shown.getBoundingClientRect();
+              const view = row.getBoundingClientRect();
+              row.scrollLeft += card.left - view.left + (card.width - view.width) / 2;
+            }
+          }
+          act('pick', key);
+        };
+        return window.dispatchEvent(new CustomEvent('jiangyue-catalog', { detail:{ pack:s.pack, pick } }));
+      }
+      case 'role-mark': {
+        const p = pane?.action === 'player-info' && playerAt(s,pane.id);
+        if (!mayNote(s,p) || !noteLabels.has(id)) return;
+        if (id === 'clear') marks.delete(string(p.id));
+        else marks.set(string(p.id),id);
+        hide();
+        paint();
+        live.textContent = id === 'clear' ? '已清除猜测' : '已标记猜测为' + noteLabels.get(id);
+        return;
+      }
+      case 'leave':
+        if (s.stage === 'game') return show('leave');
+        break;
+      case 'start': case 'rematch': return dispatch({type:action});
+      case 'pick-prev': case 'pick-next': {
+        const list = stage.querySelector('.pick-list');
+        if (list) list.scrollBy({ left: (action === 'pick-prev' ? -1 : 1) * list.clientWidth * .8 });
+        return;
+      }
+      case 'inspect-board':
+        looking = !looking;
+        return paint();
+      case 'fan-order':
+        if(pane?.action!=='fan'||!orders.some(([k])=>k===id))return;
+        handSort=id;
+        paint();
+        stage.querySelector('.hand-scroll')?.scrollTo({left:0});
+        modal.querySelector('.sheet-body')?.scrollTo({top:0});
+        return;
+      case 'fan-card': {
+        const card=list(s.hand).find(c=>same(c.id,id));
+        if(pane?.action!=='fan'||!s.request||!card||!(card.enabled||card.selected))return;
+        hide();
+        const holder=Array.from(stage.querySelectorAll('.hand [data-card]')).find(e=>same(e.dataset.card,id));
+        holder?.scrollIntoView({block:'nearest',inline:'nearest'});
+        return act('card',card.id);
+      }
+      case 'hand-card': case 'extra-card': case 'equip': {
+        const c = byCard(id);
+        if (c) act('card', c.id);
+        return;
+      }
+      case 'target': {
+        const target = playerAt(s,id);
+        if (target) act('target',target.id);
+        return;
+      }
+      case 'skill': {
+        const skill = match(pSkills(myself()), id);
+        if (skill) act('skill',skill.key);
+        return;
+      }
+      case 'kingdom': {
+        const option = match(list(s.request?.kingdoms),id);
+        if (option && option.enabled !== false) act('choice',option.key);
+        return;
+      }
+      case 'arrange-row': {
+        const row = match(list(s.request?.arrange),id);
+        if (row) act('choice',row.key);
+        return;
+      }
+      case 'choice': case 'general': case 'card-choice': {
+        const c = match(choices(), id);
+        if (c) act('choice',c.key);
+        return;
+      }
+      case 'confirm': return act('ok');
+      case 'cancel': return act('cancel');
+      case 'end': return act('end');
+      case 'trust':
+        if (ready() && !pending && s.request) notice('已请求代选一次', 1100);
+        return act('auto');
+      case 'close': return hide();
+      case 'result-open': return show('result');
+      case 'leave-now': break;
+      default: return show(action,id);
+    }
+    hide();
+    dispatch({type:'leave'});
+  });
+
+  function preview(event) {
+    if (modal.open || event.pointerType === 'touch') return;
+    const item = event.target.closest('[data-card],[data-actor],[data-skill],[data-choice]');
+    if (!item || item.contains(event.relatedTarget)) return;
+    const d = item.dataset;
+    let content;
+    if (d.actor) {
+      const p = playerAt(s,d.actor);
+      if (p) content = playerDetail(p);
+    } else if (d.card) {
+      const c = byCard(d.card);
+      if (c) content = cardDetail(c);
+    } else if (d.skill) {
+      const skill = match(pSkills(myself()),d.skill);
+      if (skill) content = detailBlock(skill.name, skillText(skill),skillPic(skill));
+    } else if (d.choice) {
+      const choice = match(choices(),d.choice);
+      if (choice) content = choiceDetail(choice);
+    }
+    if (content) {
+      const box = stage.querySelector('[data-preview]');
+      const pick = stage.querySelector('[data-pick-preview]');
+      if (box) { box.replaceChildren(content); box.scrollTop = 0; }
+      if (pick && d.choice) { pick.replaceChildren(content.cloneNode(true)); pick.scrollTop = 0; }
+    }
+  }
+  stage.addEventListener('scroll', event => {
+    if (event.target.classList?.contains('pick-list')) syncPicker();
+  }, true);
+  // Give conventional mouse wheels access to each horizontal row. Do not intercept zoom.
+  stage.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+    const row = event.target.closest('.hand-scroll,.pick-list,.gear-row,.inline-choices,.arrange-cards,.branches');
+    if (!row || row.scrollWidth <= row.clientWidth || row.scrollHeight > row.clientHeight + 4) return;
+    const speed = event.deltaMode ? 35 : 1;
+    const previous = row.scrollLeft;
+    row.scrollLeft += event.deltaY * speed;
+    if (row.scrollLeft !== previous) event.preventDefault();
+  }, { passive:false });
+  window.addEventListener('resize',syncPicker);
+  window.addEventListener('jiangyue-art-changed',paint);
+  document.addEventListener('visibilitychange',updateClock);
+  stage.addEventListener('pointerover', preview);
+  stage.addEventListener('focusin', preview);
+  modal.addEventListener('cancel', event => { event.preventDefault(); hide(); });
+  modal.addEventListener('click', event => {
+    if (event.target !== modal) return;
+    const rect = modal.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) hide();
+  });
+  paint();
+  return { render, error, connection };
+}
+
+export { mount };

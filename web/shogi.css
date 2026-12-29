@@ -1,0 +1,238 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Wood grain, pentagonal pieces and the table surface are generated locally. */
+.shogi{
+  --face:#f8e5be;
+  --pale:#bfd4c8;
+  --rule:#e4cb9250;
+  --ink:#162427;
+  --green:#96e3c2;
+  --gold:#f3c984;
+  --aside:clamp(272px,25vw,340px);
+  --edge:min(716px,calc(100vw - var(--aside) - 64px),calc(89dvh - 75px));
+  --timber:repeating-linear-gradient(91deg,#f6cd7e10 0 2px,#5d33070d 2.2px 3.4px,transparent 4.1px 8px),
+    repeating-linear-gradient(87deg,transparent 0 11px,#6e3b1e0b 12px 13px,transparent 14px 17px),
+    radial-gradient(ellipse farthest-side at 43% 32%,#efc88396,#d99e51a6 63%,#b17434aa),
+    linear-gradient(103deg,#c58946,#f5ce83 29%,#dfac60 60%,#eed08b);
+  flex:1;min-height:0;min-width:0;display:flex;overflow:auto;overscroll-behavior:contain;
+  color:var(--face);font-variant-numeric:tabular-nums;
+  background:repeating-linear-gradient(45deg,#2a524324 0 1px,transparent 1px 8px),
+    repeating-linear-gradient(-45deg,#2a524324 0 1px,transparent 1px 8px),
+    radial-gradient(ellipse at 37% 38%,#365448 0,#203d34 30%,#122b29 60%,#0b1d21 100%);
+}
+.shogi .sj-desk{
+  display:grid;grid-template-columns:var(--edge) var(--aside);
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;
+  grid-template-areas:'board rival' 'board status' 'board journal' 'board ally' 'board actions';
+  gap:clamp(8px,1.7dvh,17px) clamp(16px,2.5vw,35px);
+  margin:auto;align-items:stretch;max-width:100%;
+  padding-block:9px 16px;box-sizing:content-box;height:calc(var(--edge) * 1.077);
+}
+.shogi .sj-board{
+  grid-area:board;position:relative;background:var(--timber);
+  border-radius:5px;color:#553216;container-type:inline-size;
+  box-shadow:0 1px 0 #ffe4a0 inset,0 0 0 2px #d09248 inset,0 3px 0 #9d5928,0 8px 0 #703b1e,0 18px 24px #051411a8;
+}
+.shogi .sj-grid{
+  position:absolute;inset:3.8% 4.4% 3.4% 3.5%;
+  display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));
+  outline:2px solid #432710;border-right:1px solid #523011;border-bottom:1px solid #523011;
+}
+.shogi .sj-files,.shogi .sj-ranks{
+  display:flex;position:absolute;align-items:center;justify-content:space-around;
+  font:700 clamp(10px,2.3cqw,16px)/1 var(--serif);pointer-events:none;
+}
+.shogi .sj-files{inset:0 4.4% auto 3.5%;height:3.8%;font-family:Georgia,serif}
+.shogi .sj-ranks{inset:3.8% 0 3.4% auto;flex-direction:column;width:4.4%}
+.shogi .sj-cell{
+  display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;border-style:solid;border-color:#593410d6;
+  border-width:1px 0 0 1px;position:relative;min-width:0;min-height:0;
+  outline-offset:-3px;user-select:none;
+}
+.shogi .sj-cell:disabled,.shogi .sj-hand:disabled{opacity:1;cursor:default}
+.shogi .sj-cell:focus-visible{outline:3px solid #143d56}
+.shogi .sj-star{
+  position:absolute;width:9%;aspect-ratio:1;right:-5%;bottom:-5%;border-radius:50%;
+  background:#46270e;pointer-events:none;z-index:2;
+}
+.shogi .sj-piece{
+  display:block;position:relative;width:83%;height:86%;container-type:size;
+  --cut:polygon(50% 0%,90% 13%,100% 100%,0 100%,10% 13%);
+  filter:drop-shadow(0 2px 1px #451d0c8f);
+  pointer-events:none;user-select:none;
+}
+.shogi .sj-piece::before{
+  content:'';position:absolute;inset:0 0 -2px;background:#7b431f;clip-path:var(--cut);
+}
+.shogi .sj-face{
+  display:flex;flex-direction:column;width:auto;position:absolute;inset:1px;
+  padding-top:7%;color:#281b11;align-items:center;justify-content:center;clip-path:var(--cut);
+  background:
+    repeating-linear-gradient(86deg,#e8ba7515 0 1.4px,#98591f13 1.6px 2.8px,transparent 3px 5px),
+    linear-gradient(107deg,#efb45a,#ffdf9c 24%,#ffdf9b 53%,#edb762 93%,#db973a);
+  text-shadow:0 1px #ffecaf8a;
+  font:900 43cqh/.99 'STKaiti','KaiTi','Kaiti SC','Yu Mincho','Noto Serif CJK SC','SimSun',serif;
+}
+.shogi .sj-ideograph:only-child{font-size:1.6em}
+.shogi .sj-pawn{width:72%;height:78%}
+.shogi .sj-major{width:87%;height:91%}
+.shogi .sj-promoted .sj-face{color:#9c271a}
+.shogi .sj-reverse{transform:rotate(180deg);filter:drop-shadow(0 -2px 1px #451d0c85)}
+.shogi .sj-reverse::before{inset:-2px 0 0}
+.shogi .sj-from{background:#ffec954f}
+.shogi .sj-last{background:#fff29b99;box-shadow:inset 0 0 0 2px #7f4b15a8}
+.shogi .sj-check{background:#a62d1ce6;box-shadow:inset 0 0 0 2px #771f11}
+.shogi .sj-chosen{background:#197369c9;box-shadow:inset 0 0 0 2px #064a36}
+.shogi .sj-legal::after{
+  content:'';position:absolute;inset:34%;border-radius:50%;background:#195640cc;
+  box-shadow:0 0 0 2px #e6f3b876;pointer-events:none;
+}
+.shogi .sj-legal.sj-filled{background:#9d3d27a3}
+.shogi .sj-legal.sj-filled::after{
+  inset:2px;border-radius:0;background:none;box-shadow:inset 0 0 0 2px #a22e1d;
+}
+@media(hover:hover){
+  .shogi .sj-cell:enabled:not(.sj-chosen):hover{background:#fbe8a89e}
+  .shogi .sj-control:enabled:hover,.shogi .sj-promotion-choice:hover,.shogi .sj-hand:enabled:hover{background:#416c57}
+}
+.shogi .sj-seat,.shogi .sj-journal,.shogi .sj-status{
+  display:flex;flex-direction:column;padding:13px 17px;
+  border:1px solid var(--rule);border-radius:10px;
+  background:linear-gradient(135deg,#0a2325f2,#0f2c2bf0);
+  box-shadow:0 4px 12px #061a1640;min-width:0;
+}
+.shogi .sj-seat{gap:8px}
+.shogi .sj-seat.sj-active{border-color:#d9af69;box-shadow:0 0 0 2px #ddac5722,0 5px 16px #061a1680}
+.shogi .sj-seat-name,.shogi .sj-summary,.shogi .sj-journal-head,.shogi .sj-dialog-head{
+  display:flex;align-items:center;gap:10px;justify-content:space-between;
+}
+.shogi .sj-seat-name{justify-content:flex-start}
+.shogi .sj-camp{color:var(--gold);font-size:13px;white-space:nowrap}
+.shogi .sj-nickname{font:700 19px/1.35 var(--serif);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shogi .sj-badge{margin-left:auto;color:var(--pale);font-size:12px;white-space:nowrap}
+.shogi .sj-rival{grid-area:rival}
+.shogi .sj-ally{grid-area:ally}
+.shogi .sj-reserve{
+  min-height:52px;display:flex;gap:2px;align-items:center;padding:3px;
+  background:repeating-linear-gradient(5deg,transparent 0 5px,#d59e4e10 5.5px 6.5px),
+    linear-gradient(108deg,#422918,#754825 55%,#56391f);
+  border-radius:5px;box-shadow:inset 0 2px 6px #1610069c,0 1px #d0994aaa;
+}
+.shogi .sj-hand{
+  display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;position:relative;flex:0 1 42px;height:45px;
+  border-radius:5px;min-width:0;
+}
+.shogi .sj-hand.sj-chosen{outline:2px solid var(--green)}
+.shogi .sj-hand .sj-piece{width:90%;height:83%}
+.shogi .sj-hand .sj-face{font-size:min(43cqh,1.15em)}
+.shogi .sj-quantity{
+  position:absolute;right:-1px;bottom:0;font:700 11px/15px system-ui;
+  padding:0 3px;min-width:14px;background:#281b11;color:#ffe4a0;
+  border:1px solid #e7b266;border-radius:12px;text-align:center;
+}
+.shogi .sj-empty{margin:auto;color:#f3dab1c9;font-size:13px}
+.shogi .sj-status{
+  grid-area:status;align-self:center;justify-content:center;
+  background:linear-gradient(125deg,#204a3f,#203f37);gap:5px;
+}
+.shogi .sj-status.sj-alert{background:linear-gradient(125deg,#74372b,#4b2822);border-color:#f9a687}
+.shogi .sj-number,.shogi .sj-detail,.shogi .sj-journal-head span{color:var(--pale);font-size:13px}
+.shogi .sj-number{white-space:nowrap}
+.shogi .sj-detail{min-height:1.55em}
+.shogi .sj-headline{font:700 23px/1.3 var(--serif);color:#ffe0aa;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.shogi .sj-journal{grid-area:journal;min-height:0;overflow:auto;scrollbar-width:thin}
+.shogi .sj-journal-head{border-bottom:1px solid var(--rule);padding:0 0 7px;font-size:15px}
+.shogi .sj-moves{display:flex;flex-direction:column;list-style:none;flex:1;margin:0;padding:0}
+.shogi .sj-line{
+  display:grid;grid-template-columns:28px 1fr auto;align-items:center;
+  gap:8px;font-size:14px;border-bottom:1px solid #e9d0981a;padding:7px 0;
+}
+.shogi .sj-index,.shogi .sj-usi{color:#a3bfb8;font:13px/1.25 ui-monospace,Consolas,monospace}
+.shogi .sj-line:first-child .sj-notation{color:#ffd99a}
+.shogi .sj-notation{font-weight:500}
+.shogi .sj-actions{grid-area:actions;display:flex;gap:7px;min-width:0}
+.shogi .sj-control,.shogi .sj-primary,.shogi .sj-text-button{
+  flex:1;min-height:42px;line-height:1.3;padding:6px 4px;color:var(--face);border-radius:6px;
+  font-size:14px;background:#14332f;border:1px solid var(--rule);white-space:nowrap;
+}
+.shogi .sj-control[data-testid=sj-resign]{color:#f7b79f}
+.shogi .sj-control[data-testid=sj-clear]{color:var(--green);flex:1.45}
+.shogi .sj-dialog{
+  width:min(420px,94vw);max-height:86dvh;padding:22px;border:1px solid #ebc98997;
+  color:var(--face);background:linear-gradient(140deg,#26493f,#122c2c);
+  border-radius:14px;box-shadow:0 16px 45px #01090870;overscroll-behavior:contain;
+}
+.shogi .sj-dialog-title{margin:0;font:700 23px/1.35 var(--serif)}
+.shogi .sj-dialog-head{padding-bottom:12px;border-bottom:1px solid var(--rule);margin-bottom:14px}
+.shogi .sj-dialog h3{font-size:15px;margin:16px 0 4px;color:var(--gold)}
+.shogi .sj-text-button{flex:none;min-width:56px;min-height:37px}
+.shogi .sj-copy{margin:0 0 12px;font-size:14px;line-height:1.7;color:#c7dcd3}
+.shogi .sj-primary{color:#241805;background:linear-gradient(#f6d59a,#c7974b);font-weight:bold;width:100%}
+.shogi .sj-promotion-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.shogi .sj-promotion-choice{
+  display:flex;align-items:center;flex-direction:column;gap:5px;
+  background:#162a27;border:1px solid #e7c68495;border-radius:9px;
+  padding:16px 6px 10px;color:var(--pale);font-size:13px;
+}
+.shogi .sj-promotion-choice strong{font-size:18px;color:var(--gold)}
+.shogi .sj-promotion-choice .sj-piece{width:63px;height:71px;margin-bottom:6px}
+.shogi .sj-promotion-choice .sj-face{font-size:30px}
+@media(max-height:665px){
+  .shogi .sj-seat,.shogi .sj-status,.shogi .sj-journal{padding:8px 12px}
+  .shogi .sj-seat{gap:3px}
+  .shogi .sj-nickname{font-size:16px}
+  .shogi .sj-headline{font-size:19px}
+  .shogi .sj-reserve{min-height:43px}
+  .shogi .sj-hand{height:37px}
+}
+@media(min-aspect-ratio:1/1) and (max-height:555px){
+  .shogi{--edge:clamp(235px,calc(88dvh - 73px),423px);--aside:clamp(235px,39vw,320px)}
+  .shogi .sj-desk{grid-template-areas:'board rival' 'board status' 'board ally' 'board actions';
+    grid-template-rows:auto minmax(51px,1fr) auto auto;gap:6px 16px}
+  .shogi .sj-journal{display:none}
+  .shogi .sj-seat,.shogi .sj-status{padding:5px 9px}
+  .shogi .sj-status{gap:0;align-self:stretch}
+  .shogi .sj-headline{font-size:17px}
+  .shogi .sj-detail{font-size:12px}
+  .shogi .sj-reserve{min-height:37px;padding:1px}
+  .shogi .sj-hand{height:34px}
+  .shogi .sj-control{min-height:33px;font-size:13px}
+}
+@media(max-aspect-ratio:1/1),(max-width:590px){
+  .shogi{--edge:min(96vw,620px,max(288px,calc(90dvh - 270px)))}
+  .shogi .sj-desk{
+    box-sizing:border-box;height:auto;width:var(--edge);padding:7px 0 10px;
+    grid-template-columns:minmax(0,1fr);grid-template-areas:'rival' 'board' 'ally' 'status' 'actions';
+    grid-template-rows:auto calc(var(--edge) * 1.077) auto auto auto;gap:10px;
+  }
+  .shogi .sj-journal{display:none}
+  .shogi .sj-seat{
+    padding:7px 8px;display:grid;grid-template-columns:minmax(65px,24%) minmax(0,1fr);gap:9px;
+  }
+  .shogi .sj-ally{margin-top:4px}
+  .shogi .sj-seat-name{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;align-content:center}
+  .shogi .sj-nickname{font-size:16px}
+  .shogi .sj-badge{display:none}
+  .shogi .sj-camp{font-size:12px}
+  .shogi .sj-reserve{min-height:44px;padding:1px}
+  .shogi .sj-hand{height:42px}
+  .shogi .sj-hand .sj-face{font-size:min(40cqh,3.6vw)}
+  .shogi .sj-status{padding:9px 12px;gap:2px}
+  .shogi .sj-headline{font-size:19px}
+  .shogi .sj-detail{font-size:13px}
+  .shogi .sj-control{min-height:40px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:760px){
+  .shogi .sj-desk{gap:8px;padding-block:5px}
+  .shogi .sj-seat{padding:4px 7px}
+  .shogi .sj-hand{height:37px}
+  .shogi .sj-reserve{min-height:39px}
+  .shogi .sj-status{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px;padding:8px 10px}
+  .shogi .sj-number{display:none}
+  .shogi .sj-headline{font-size:16px;max-width:35vw}
+  .shogi .sj-detail{font-size:12px;text-align:right}
+  .shogi .sj-control{min-height:37px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .shogi .sj-last .sj-piece{animation:sj-landing .22s ease-out}
+  @keyframes sj-landing{from{opacity:.45;translate:0 -6px}to{opacity:1;translate:0 0}}
+}

@@ -1,0 +1,10 @@
+# The upstream Git blob checks compare exact bytes, including end-of-line bytes.
+* -text
+*.jpg binary
+*.png binary
+*.svg -text
+*.lua -text
+*.py -text
+*.js -text
+*.md -text
+*.cmd -text

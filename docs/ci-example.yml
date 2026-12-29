@@ -1,0 +1,33 @@
+name: Table checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: table-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Create an isolated, hash-locked environment
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -I -m pip --isolated install --disable-pip-version-check --no-cache-dir --only-binary=:all: --require-hashes --no-deps --index-url https://pypi.org/simple -r requirements-linux.lock
+      - name: Test rules, visibility, manifests and budgets
+        run: |
+          .venv/bin/python -I -B tests/bundle.py
+          .venv/bin/python -B -m tools.check_game all
+          .venv/bin/python -B -m tools.offline
+          .venv/bin/python -B -m tools.regression
+      - name: Check native modules without an npm build
+        run: |
+          for file in web/*.js tests/*.mjs
+          do
+            node --input-type=module --check < "$file"
+          done

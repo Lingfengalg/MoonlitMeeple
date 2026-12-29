@@ -1,0 +1,12 @@
+{
+  "origin": "https://gitee.com/qsgs-fans/SP.git",
+  "revision": "197491d683712336444cd5b76c8f09865e6934c9",
+  "files": {
+    "LICENSE": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+    "pkg/sp/skills/bifa.lua": "1273fd0d38de9d83a5b42d52bebfc79e8662f447",
+    "pkg/sp/skills/shenwei.lua": "65eac4ad836216e21ae35439d148e78ee398dee9",
+    "pkg/sp/skills/zhenlue.lua": "76badc5606d0f85d9a21eed967ead6307f041675",
+    "pkg/sp_jsp/skills/kunfen.lua": "adc741e3669daa4d9f302c03674070fa8e2e91f1",
+    "pkg/sp_re/skills/zishou.lua": "af32ef51a9332c0cd0ca796f0db238bdbe4f33aa"
+  }
+}

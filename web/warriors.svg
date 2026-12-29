@@ -1,0 +1,275 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <!-- Jiangyue. Paper-cut silhouettes of period dress, assembled in art.js.
+       Recessed faces and emblematic equipment are intentional, no portraits are traced. -->
+  <defs>
+    <linearGradient id="sun" x2=".3" y2="1">
+      <stop stop-color="#fff5cc"/><stop offset=".3" stop-color="#f2ca80"/>
+      <stop offset=".68" stop-color="#ac642b"/><stop offset="1" stop-color="#e4ae64"/>
+    </linearGradient>
+    <linearGradient id="moon" x2=".83" y2=".65">
+      <stop stop-color="#f4eed2"/><stop offset=".38" stop-color="#b4c6b7"/>
+      <stop offset=".75" stop-color="#526971"/><stop offset="1" stop-color="#1b3442"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".84" y2=".6">
+      <stop stop-color="#456773"/><stop offset=".38" stop-color="#243f4b"/>
+      <stop offset=".72" stop-color="#0b202c"/><stop offset="1" stop-color="#142733"/>
+    </linearGradient>
+    <linearGradient id="scarlet" x2=".64" y2=".72">
+      <stop stop-color="#ffce82"/><stop offset=".28" stop-color="#e97247"/>
+      <stop offset=".55" stop-color="#a72e2c"/><stop offset="1" stop-color="#541920"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".82" y2=".2">
+      <stop stop-color="#3a4953"/><stop offset=".4" stop-color="#102430"/>
+      <stop offset="1" stop-color="#08161e"/>
+    </linearGradient>
+    <linearGradient id="shade" x2=".87" y2="1">
+      <stop stop-color="#695249"/><stop offset=".17" stop-color="#392d28"/>
+      <stop offset=".46" stop-color="#171b20"/><stop offset="1" stop-color="#08131a"/>
+    </linearGradient>
+    <linearGradient id="silk" x2="1" y2=".47">
+      <stop stop-color="#ecd39e"/><stop offset=".18" stop-color="#ae6743"/>
+      <stop offset=".42" stop-color="#744135"/><stop offset="1" stop-color="#2a1f29"/>
+    </linearGradient>
+    <path id="pauldron" d="m85 145 21-26 15-7 22 2 19 15 10 16-20 8-20 21-14-15-21-8Z"/>
+    <g id="mail">
+      <path fill="url(#ink)" stroke="#0c1d23" stroke-width="2" d="M6 174 19 127l14-17 29-7 14-13h15l33 16 24 6 22 26 8 40H7Z"/>
+      <path fill="currentColor" d="m113 101 29 8 31 35-10-6 16 39H139l-23-49-16-12Z"/>
+      <path fill="url(#steel)" stroke="#08191f" stroke-width="2" d="m3 174 10-39 7-13 22-14 20 5 37-19 40 15-23 49-24 22H25Z"/>
+      <path fill="#0d202c" d="m19 156 12-22 12-8-1 16-11 6-5 11 6 8H16Z"/>
+      <path fill="url(#sun)" d="M37 109 18 125 5 165l-4 6 13-48 18-13 21-5 5 4Z"/>
+      <path fill="#222c30" stroke="#a97436" stroke-width="1.5" d="m25 126 16-9 11-1-9 14-12 8-11 17-4-6Z"/>
+      <path fill="currentColor" d="m32 128 10-8h7l-13 11-10 6Z"/>
+      <path fill="none" stroke="#bca574" stroke-width="2" d="m34 152 11-13m-3 21 13-18m-2 24 12-24m2 29 17-34m-7 35 18-30"/>
+      <path fill="#0d1f29" d="m63 118 34 5-12 14-33 7-9 12-12 21-11 1 24-46Z"/>
+      <path fill="url(#sun)" d="m52 128 66-22 3 4-65 23-23 40-10 3Z"/>
+      <path fill="currentColor" d="m64 98 47-12 11 12-10 17-61 16-7-8 13-14Z"/>
+      <path fill="url(#scarlet)" d="m48 110 31-8 33-13 18 11-5 11-30 4 16-7-60 21-6-6 25-9-24 3Z"/>
+      <path fill="#f5d48c" d="m47 114 29-4 27-10-24 12-35 6Z"/>
+      <path fill="url(#sun)" stroke="#522d20" stroke-width="1.6" d="m82 134 29-25 11-7 26 4 20 20-5 11-23 15-26 3-18-8Z"/>
+      <path fill="url(#steel)" d="m90 132 32-26 25 4 16 17-21 20-21 4-20-7Z"/>
+      <use href="#pauldron" fill="url(#ink)" stroke="#bb8649" stroke-width="2"/>
+      <path fill="#30525c" d="m94 143 20-21 13-4 22 2 12 11-10-5-14 1-25 13-5 7Z"/>
+      <path fill="url(#sun)" d="m121 115 13 14-19 10 11 4 11-11 14 2-11 10 6 3-15 17-12-12-18-4 4-14 10-15Zm-4 27 11 14 6-8-9 1Z"/>
+      <path fill="#081a27" d="m107 140 12-13 8 8-9 7 5 6-10-3Zm17-14 3-6 16 4-7 4Z"/>
+      <path fill="#d5dab8" d="m109 140 6-6 6 4-9 4Z"/>
+      <path fill="none" stroke="#684a34" stroke-width="2" d="m93 151 20 8 15 17m20-16 26-10m-16 21 19-11"/>
+      <path fill="#efd38b" d="m16 136-6 19 9-11 4-12Zm51 6 4-2 6 7-8 5-4-5Z"/>
+    </g>
+    <g id="robe">
+      <path fill="url(#ink)" stroke="#0b1b22" stroke-width="2" d="m62 102 14-11 26 1 25 11 31 13 20 63H4l11-42 18-18Z"/>
+      <path fill="currentColor" d="m41 115 19-13-14 48-25 27H5l13-43ZM92 119l30-16 30 12 19 33-23-18 17 46h-33Z"/>
+      <path fill="#10222c" fill-opacity=".7" d="m101 120 23-11 23 9 17 29-29-19-18 37-15 12-16-20 7-28ZM13 152l23-29-8 21-15 25Z"/>
+      <path fill="url(#steel)" d="m27 176 30-63 51-12 20 15 16 58Z"/>
+      <path fill="url(#sun)" d="m59 97 25 46-11 12-26-45Zm9 38 49-39 18 12-74 69-21 1Z"/>
+      <path fill="url(#ink)" d="m58 102 23 41-9 7-21-40Zm8 39 51-41 13 8-76 69-11-1Z"/>
+      <path fill="url(#moon)" d="m58 103 18 37-4 3-18-32Zm14 39 46-40 4 4-60 54-6 4Z"/>
+      <path fill="none" stroke="#b68146" stroke-width="1.5" d="m30 144 9-15 5 1 2 7-8 1 3-5m-27 39 8-16 5 1-5 8m98-32 9-9 13 8-2 6-8-2 3-5m-29 31 11-16 8 6-2 8-5-1m29-7 6 14 5-2-1-4"/>
+      <path fill="url(#scarlet)" d="m95 131 15-1 7 10-14-2 13 9-35 25 10-24-15 20 7-22 14-8Z"/>
+      <path fill="url(#sun)" d="M92 136l9-10 8 10-9 10Z"/>
+      <path fill="currentColor" d="m96 136 5-5 4 5-5 5Z"/>
+    </g>
+    <g id="dress">
+      <path fill="url(#shade)" d="m60 84 40-24 11 40 29 13-11 40H48l-10-28 16-15 15-6Z"/>
+      <path fill="url(#silk)" stroke="#b9824e" stroke-width="1.4" d="m59 104-12 6-25 6-13 30-7 32h174l-9-31-16-30-28-8-12-13-27 23Z"/>
+      <path fill="currentColor" opacity=".72" d="m12 177 11-44 8-9 19 2 12 14 6 36Zm90-50 22-13 15 1 19 16 11 47H79Z"/>
+      <path fill="url(#ink)" d="m54 118 29 28 42-37 24 12 14 46-32-19-24 29H70l-28-56Z"/>
+      <path fill="none" stroke="url(#sun)" stroke-width="2" d="m47 116 24 33 52-44M40 119l31 41 59-51m6 16 12 19-20-10-14 6-13 15"/>
+      <path fill="url(#scarlet)" d="m39 118 11-19 27 32 34-32 6 10-44 41Z"/>
+      <path fill="#ffdc91" d="m54 113 19 29 40-35-39 28Z"/>
+      <path fill="url(#moon)" d="M15 157q34-32 86 3l-64-23-15-20-12 13 14 9-19 12Z"/>
+      <path fill="url(#sun)" d="m132 122 6 11 13 1-10 8 1 12-11-7-10 5 4-12-9-10 12 1Z"/>
+    </g>
+    <g id="face">
+      <path fill="url(#shade)" stroke="#0b171f" stroke-width="1.4" d="m57 53 9-15 39-3 11 21-5 26-5 14-18 15-26 7-3-12-6-5-3-6 1-5-5-4 3-5-7-2 8-12-1-7Z"/>
+      <path fill="url(#sun)" d="m48 79-6-1 8-11-1-8 13-11 19-1-19 9-8 7-1 7-7 7 5 1-3 7 8 4-6 2-3-5 3-5Z"/>
+      <path fill="#ddaa6a" opacity=".6" d="m59 68 20-12-10 16-12 4Zm-10 23 6 1 3 6 9 4-10-2-5-5Z"/>
+      <path fill="#0b1720" d="m51 66 24-8-14 9-11 2Zm4 18 15-5 22-26 2 16-14 30-21 8 6-11-10-1 6-4-9-2 12-2Z"/>
+      <path fill="#77533a" d="m90 69 9-8 2 7-6 12-5 2 7-13-2-3Z"/>
+      <path fill="url(#ink)" d="m63 39 16-8 24 2 15 20-4 25-8 11-4-23-8-7-10 11 5-19-17 4-19 7Z"/>
+      <path fill="#ba8051" d="m54 70 10-4-5 4Z"/>
+    </g>
+    <g id="longhair">
+      <path fill="url(#ink)" stroke="#0a1920" stroke-width="2" d="M62 48Q60 35 80 30q33-9 41 11l11 27q0 27 14 33l29 13-30-5-15-11 8 12 29 11-22 1-27-16-13-10-15-41Z"/>
+      <path fill="none" stroke="#73523b" stroke-width="1.4" d="m107 38 16 19 5 24 13 19 12 5m-38-52 4 26 13 20m-9-6 6 11 21 14"/>
+    </g>
+    <g id="beard">
+      <path fill="#07151c" d="m47 85 13 2 11-4 13-17-3 24 7 24-7-9 1 21-19 29 8-24-21 29 5-14-26 24 18-36-5 6 10-24-2-19 7-4 8-1-12-1-13 7Z"/>
+      <path fill="none" stroke="#40505a" stroke-width="1.6" d="M56 96q6 24-12 54m28-62q0 36-12 47m20-52q3 27-6 46"/>
+      <path d="m48 88-4 6 10-5 7 1m-11 8 1 20-11 25 14-23 1-18Z" fill="#8b693f"/>
+    </g>
+    <g id="shortbeard">
+      <path fill="#08151f" d="m46 83 18 4 17-13-3 28-17 21-11-6 2-17-7 5 5-11 15-2-9-3-15 6Z"/>
+      <path fill="#807259" d="m52 96 10-1-7 6-3 15-3-13Zm-6-11 12 3-13 3Z"/>
+    </g>
+  </defs>
+  <defs>
+    <g id="helm">
+      <path fill="url(#steel)" stroke="#091822" stroke-width="2" d="m47 58 6-16q16-19 46-12 16 4 24 27l-3 22 13 27-15-3-9 5-16-11-8-27-17-14-16 7Z"/>
+      <path fill="url(#moon)" d="M50 56Q57 28 85 30L72 42l-5 11Z"/>
+      <path fill="url(#sun)" d="m56 51 13-14 15-7 16 3-15-1-13 9-7 15Zm31-17 9 5 11 15-4 8-9-19Z"/>
+      <path fill="url(#sun)" stroke="#69401f" stroke-width="1" d="m29 65 26-15 18-1 19 9 15-6 15 4v6l-13-3-17 9-27-12Z"/>
+      <path fill="#13252e" d="m40 61 14-8 22 1-8 2Z"/>
+      <path fill="url(#scarlet)" stroke="#ecbb6f" stroke-width="1.3" d="M52 46 59 31l8 15-5 11-9 4Z"/>
+      <path fill="url(#steel)" stroke="#d1a465" stroke-width="1.3" d="m79 57 13 1 22-11-4 18-10 6 3 18-4 17-13-9-7-26Z"/>
+      <path fill="url(#sun)" d="m68 34 11 8 13 12 29-19-14 23-18 12-5 21-8-21-6-22 9 10Z"/>
+      <path fill="#71452e" d="m76 45 12 13 18-11-19 19Z"/>
+      <path fill="#e9cf8c" d="m86 56 7 4-7 7-4-8Z"/>
+      <path fill="currentColor" d="m87 61 2-1-2-2-2 3Z"/>
+      <path fill="none" stroke="#c69651" stroke-width="1.8" d="m106 71 15-6m-16 12 17-5m-16 13 16-6m-15 14 18-7m-13 14 16-7"/>
+      <path fill="#f9deb1" d="M48 54 54 42 68 34 55 48Zm36 16 2 8v-11Z"/>
+    </g>
+    <g id="plume">
+      <path fill="url(#scarlet)" stroke="#791d18" stroke-width="1.6" d="M69 35Q71 11 88 6l16-4-6 6q25-7 41 13l-13-4 15 12 8 18-18-14 9 15-18-16 17 24Q120 44 106 28l-1 11-6-8-21 7Z"/>
+      <path fill="#ffd289" d="m73 26 7-12 26-6-19 7 13 1-13 2Zm33-11 16 2 10 11Z"/>
+      <path fill="url(#sun)" stroke="#592c20" stroke-width="1.4" d="M66 36q1-13 9-12 10-3 16 4l2 5-16-2Z"/>
+    </g>
+    <g id="wings">
+      <path fill="url(#scarlet)" stroke="#301821" stroke-width="2" d="M70 36Q50 5 16 7 36 17 42 32l-12-7 8 16 15 7-7-17 14 10Zm9-4Q117-12 168 13l-22 3 14 10-43-7 19 8-30-3-17 12Z"/>
+      <path fill="none" stroke="url(#sun)" stroke-width="2" d="M70 38Q51 13 23 10m58 22q30-23 79-19"/>
+      <path fill="url(#sun)" d="m65 36 6-24 12 15 10 1-12 13Z"/>
+    </g>
+    <g id="crown">
+      <path fill="url(#ink)" stroke="#bb904d" stroke-width="1.9" d="m45 60 6-31 21-9 37 2 9 20 3 25-9 13-11-5-4-17-23-5Z"/>
+      <path fill="url(#sun)" d="M43 57 58 45l21-2 31 6 9 9-12-3-29-7-26 10-9 5Z"/>
+      <path fill="currentColor" d="m57 39 3-9 12-5 7 13Zm27-4 3-9 15 7 3 7Z"/>
+      <path fill="url(#steel)" stroke="#d8a85a" stroke-width="1.6" d="M15 17 84 4l65 15-5 13-63 7-67-11Z"/>
+      <path fill="url(#sun)" d="m15 17 68-11 64 14-65 10Z"/>
+      <path fill="currentColor" d="m30 17 54-8 49 11-50 6Z"/>
+      <path fill="url(#ink)" d="m49 17 35-6 33 8-33 5Z"/>
+      <path fill="none" stroke="#ffd586" stroke-width="2.5" stroke-dasharray="1 4.5" stroke-linecap="round" d="M16 26v51m8-49v39m8-38v54m8-52v29m9-29v20m9-18v15m10-13v9m9-7v8m7-9v10m9-10v10m8-11v15m9-16v20m8-22v44m9-44v55m9-56v44m7-47v31"/>
+      <path fill="url(#scarlet)" d="m16 71 3 8v18l-4-5-2 5V80Zm16 8 3 5v16l-3-5-2 5V85Zm96 4 2 5v18l-3-6-2 6V88Zm7-13 3 8v14l-3-3-2 3V77Z"/>
+      <path fill="url(#sun)" d="m85 42 12 7-5 14-9 3-6-16Z"/>
+      <path fill="currentColor" d="m86 46 7 5-5 9-6-7Z"/>
+    </g>
+    <g id="official">
+      <path fill="url(#ink)" stroke="#1b2831" stroke-width="1.8" d="M46 59 44 34l19-9-2-17 39 5 18 14-13 5 12 15-7 19-31-14Z"/>
+      <path fill="#324852" d="m66 13 27 3 14 9-14 2-23-3Zm-15 25 20-6 28 5 8 8H68l-16 8Z"/>
+      <path fill="url(#sun)" d="m45 33 25-7 26 3 17 3-9 3-29-3-27 6Zm5 20 24-9 25 5 27-5-11 9-16 1-27-5-26 13Z"/>
+      <path fill="currentColor" d="m45 45 14-10 10 2-13 8Zm16-3 14-7 4 3-9 4Z"/>
+      <path fill="url(#sun)" d="m49 47 6-11 11 6-4 11-10 2Z"/>
+      <path fill="#167670" d="m52 46 5-6 5 3-4 8Z"/>
+      <path fill="url(#ink)" d="m107 53 18-3 31 39 11 10-19-11-22-29 8 27 20 23-22-15-15-27-4 17Z"/>
+      <path fill="none" stroke="#d3a866" stroke-width="1.2" d="m108 54 14-1 19 22m-20-13 10 23"/>
+    </g>
+    <g id="scholar">
+      <path fill="url(#moon)" stroke="#1a3641" stroke-width="1.8" d="m42 64-4-26 7-17 34-12 19 7 1 9 15 4 6 10-12 14 7 10-12-2-20-9-20 2Z"/>
+      <path fill="#365464" d="m42 44 15-17 32-13 10 5-24 7-22 11Zm28 1 20-18 14-1 8 4-15 1-15 10 13 7 5 6Z"/>
+      <path fill="url(#steel)" d="m39 51 18-8 21-1 22 7 17-12 12 1-17 17-12 3-23-8-17 1-18 12Z"/>
+      <path fill="currentColor" d="m110 50 22-11 18 8 13 14-23-11 9 11-15-8-13 7 17 10 19 19-31-16-15-13Z"/>
+      <path fill="url(#sun)" d="m53 45 8-9 12 7-9 12-9-2Z"/>
+      <path fill="#172c34" d="m57 44 4-4 7 4-4 7-6-1Z"/>
+    </g>
+    <g id="knot">
+      <path fill="url(#ink)" stroke="#08191f" stroke-width="1.4" d="M82 33 76 20l9-12 15-1 11 8-3 11-8 6 13 11-29 11-27 2-16 9 1-12 7-9 13-9Z"/>
+      <path fill="#405661" d="m83 22 3-10 9-2 9 4-12 1Zm-34 29 17-13 22-3 18 7-22-2Z"/>
+      <path fill="url(#sun)" d="m87 23 19 5-4 8-20-3Zm-49 4 40-2 46 7 6 5-53-9Z"/>
+      <path fill="currentColor" d="m43 55 29-12 26 6 21-7 9 9 21 17-27-11 12 23-24-22-15 2-23-9-30 11Z"/>
+      <path fill="#140f1a" d="m79 39 16 14-2 10 15 8-7 21 11-18 4-23-13-15Z"/>
+      <path fill="none" stroke="#d7aa6b" stroke-width="1.5" d="m43 55 26-10 27 7 22-8"/>
+    </g>
+    <g id="lady">
+      <path fill="url(#ink)" stroke="#0c1e26" stroke-width="1.8" d="M47 73q-22-17-2-38l18-5q-8-16 5-21l24-2q16 0 19 22 26 1 17 30l-14 34-5-9-7-27-25-5-17-7-11 16Z"/>
+      <path fill="none" stroke="#45616c" stroke-width="2" d="m68 28 6-12 11-5 9 2 10 10m-23 0 9-7 11 8m-60 32 11-16 17-5 23 11m25-9 8 16-9 15"/>
+      <path fill="url(#sun)" d="m41 37 36-14 26 8 36-15 10 1-10 9-29 10-5 9-31-15-18 5Z"/>
+      <path fill="url(#scarlet)" stroke="#eba85f" stroke-width="1.4" d="m84 36 3-17 12 9 9-12 3 12 15-3-8 13 9 8-15 2-7 8-6-9-16 2 8-9Z"/>
+      <path fill="url(#sun)" d="m96 33 8-3 7 5-5 10-10-1Z"/>
+      <path fill="none" stroke="#fcd588" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5" d="M88 44v20m9-17v32m15-33v35m12-38v25M52 40l-8 13-4 22"/>
+      <path fill="#d54d40" d="m95 75 5 3-3 17-3-8Zm17 4 3 4-4 13-2-13Z"/>
+    </g>
+    <g id="scarf">
+      <path fill="currentColor" d="M44 60Q38 24 76 21l24-5-4 10 22-10 3 9-11 9 14 10 4 18-20-7-21-6-21 3Z"/>
+      <path fill="url(#ink)" d="m45 52 12-14 26-4 26 10 11 8-16-4-26-6-22 6Z"/>
+      <path fill="url(#sun)" d="m46 60 14-10 29-4 28 12-27-7-25 1-18 12Z"/>
+      <path fill="currentColor" d="m117 43 23 16 27 4-24 5-18-9 11 22 26 18-26-9-19-30Z"/>
+      <path fill="none" stroke="#f6bc67" stroke-width="1.5" d="M51 38q13-12 39-13L75 31l33 5"/>
+    </g>
+  </defs>
+  <defs>
+    <g id="pike">
+      <path d="m127 156 17-112" fill="none" stroke="#2a1615" stroke-width="7"/>
+      <path d="m128 156 16-112" fill="none" stroke="#d4a461" stroke-width="2"/>
+      <path d="m138 45-3-17 16-26 4 31-8 15Z" fill="url(#moon)" stroke="#192a31" stroke-width="1.4"/>
+      <path d="m149 10-5 22-6 3-1-6Z" fill="#fff8d7"/>
+      <path d="m134 42 19 5 19 23-18-5 20 21-20-12 9 20-26-34Z" fill="url(#scarlet)"/>
+      <path d="m138 41 14 4-1 8-14-5Z" fill="url(#sun)"/>
+    </g>
+    <g id="halberd">
+      <path d="M25 161 16 35" fill="none" stroke="#12252f" stroke-width="7"/>
+      <path d="M24 161 15 35" fill="none" stroke="#dc8841" stroke-width="1.7"/>
+      <path d="M10 44 7 32l5-28 11 25-2 12 8-7-1-10q18 20 1 38l4-13-12 1-2 18-9-10Z" fill="url(#moon)" stroke="#23313a" stroke-width="1.6"/>
+      <path d="m13 11 2 24-6 4Z" fill="#fff6c3"/>
+      <path fill="currentColor" d="m10 53 15 2-1 11 7 26-9-11-4 18-6-33L4 97l-1-22Z"/>
+      <path d="m8 52 19 1-1 8-18-1Z" fill="url(#sun)"/>
+    </g>
+    <g id="bow">
+      <path d="M12 131Q6 21 151 4L26 164Z" stroke="#dfc28a" fill="none" stroke-width="1.6"/>
+      <path d="M15 147Q-6 30 144 8" stroke="#662925" fill="none" stroke-width="8"/>
+      <path d="M8 144Q2 35 139 11" stroke="#e7ba78" fill="none" stroke-width="2"/>
+      <path d="M35 133 148 26M47 146 164 35M53 149l117-96" stroke="#c6945f" stroke-width="3"/>
+      <path d="M124 39 142 11l11 3-8 21ZM138 49l24-29 10 8-14 17Zm9 15 23-22 7 8-9 14Z" fill="url(#scarlet)"/>
+    </g>
+    <g id="banner">
+      <path d="M152 153 134 8" fill="none" stroke="#a9834e" stroke-width="4"/>
+      <path d="m136 17 37 13-14 4 13 13-22 1 18 20-27-11Z" fill="url(#scarlet)" stroke="#d5934c" stroke-width="1.7"/>
+      <path d="M136 13 57 21 7 8l11 19-18 6 18 12-9 18 25 4-21 10 47 7 75-15Z" fill="currentColor" opacity=".53"/>
+      <path d="m130 20-65 9-48-10 18 19-15 6 9 13" stroke="#d6ac6c" stroke-width="1.7" fill="none"/>
+    </g>
+    <g id="feather">
+      <path d="M47 164Q-1 155 10 93l16 13 7-25 12 18 13-11 3 24 14-7-11 31-16 22Z" fill="url(#moon)" stroke="#152a30" stroke-width="1.5"/>
+      <path d="M46 154Q18 135 14 105m32 49Q32 122 33 89m13 65q9-41 14-56M47 154l23-40m-50 7-8-2m17 16-13-6m19-9 8-14m7 28 9-5" fill="none" stroke="#3c5965" stroke-width="1.6"/>
+      <path fill="url(#sun)" d="m28 146 21 9 12-13-2 15-9 5 3 16-7 1-3-18-8-2Z"/>
+      <path d="m44 160 8-4 7 13-6-1-8 7Z" fill="currentColor"/>
+    </g>
+    <g id="book">
+      <path d="m9 115 19-5 41 13 9 37-24 16-32-5Z" fill="url(#sun)" stroke="#412c1f" stroke-width="1.7"/>
+      <path d="m18 118 48 9 6 31-26 12Z" fill="url(#ink)"/>
+      <path d="M20 125l42 7 5 19-21 14Z" fill="currentColor"/>
+      <path d="m47 131 10 2 5 22-9 4Z" fill="#efd4a1"/>
+      <path d="m49 135 4 3 2 9m3-4 1 5" fill="none" stroke="#704c38" stroke-width="1.2"/>
+    </g>
+    <g id="flute">
+      <path d="M22 173 156 48" stroke="#e5c591" stroke-width="6"/>
+      <path d="M27 168 149 53" stroke="#2a756b" stroke-width="3"/>
+      <path d="M79 120 133 65" stroke="#f2d494" stroke-width="4" stroke-dasharray="2 6"/>
+      <path fill="url(#scarlet)" d="m33 160 9-2 8 13-10-6 2 13-8-9Z"/>
+    </g>
+    <g id="veil">
+      <path d="M40 72Q60 84 99 52l9 24-35 42-11-6-17-20Z" fill="url(#silk)" stroke="#dfb777" stroke-width="1.3"/>
+      <path fill="currentColor" opacity=".5" d="m43 77 23-1 29-15-24 37-8 8-18-18Z"/>
+      <path d="m43 81 17 2 30-12-34 17Z" fill="#edbc87"/>
+    </g>
+    <g id="blade">
+      <path fill="url(#moon)" stroke="#1b2c38" stroke-width="1.6" d="M67 137 158 16l15-7-4 20-91 114Z"/>
+      <path d="m69 135 90-117 12-7-8 14Z" fill="#fff1c3"/>
+      <path d="m37 178 36-42" stroke="#704432" stroke-width="8"/>
+      <path d="m37 178 36-42" stroke="#eabd70" stroke-width="7" stroke-dasharray="3 6"/>
+      <path d="m64 118 11 13 13 3 9 13-25-7-14-12Z" fill="url(#sun)" stroke="#532a21" stroke-width="1.5"/>
+    </g>
+    <g id="pearls">
+      <path d="M46 106q5 55 53 23 16-11 18-31" stroke="#f3d18f" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6" fill="none"/>
+      <path fill="url(#sun)" d="m69 135 9 6-6 15-10-13Z"/>
+      <path fill="#358980" d="m69 139 5 4-2 8-6-7Z"/>
+    </g>
+  </defs>
+  <defs>
+    <g id="court-profile">
+      <path d="M52 57q5-19 28-20l22 6 7 15-2 22-7 11 7 9-25 23-18-16 4-7-9 1q-6 0-6-6l-3-3 1-4-3-2 2-4-6-3 8-12Z" fill="url(#shade)" stroke="#1c2021" stroke-width="1.3"/>
+      <path d="M53 57q6-7 21-10l-14 9-6 10-7 12 6 4-3 2-1-3-5-2 8-12Zm0 35 4 5 12 1 13-10-6 10-15 4-6-2Z" fill="#eacc93"/>
+      <path d="M64 60 54 67l20-9 8 4-14 3-11 8 6 3 17-8-11 9-10 2-10 1 7-6 3-8Z" fill="#935f43" opacity=".59"/>
+      <path d="M53 66q13-11 27-7l-19 4Zm1 5 9-3 13-2-12 6Z" fill="#08151d"/>
+      <path d="m50 85 6 1 6-2-6 4-6-1Zm1 4 4 3 7-3Z" fill="#b55a45"/>
+      <path d="M69 100q20-11 26-34l-2 26 7 8-19 17-12-10Z" fill="#0b1b25"/>
+      <path d="M56 48q28-24 52-2l8 21-8 24 2 20-13-19-7-29-14-10Z" fill="url(#ink)"/>
+      <path d="M78 51q19 6 22 23l7 25-10-12Z" fill="#253d47"/>
+      <path d="M83 69q10-10 11-1l-7 13-3-4Z" fill="#805038"/>
+      <path d="M86 77 86 98" fill="none" stroke="#f5cb80" stroke-width="1.2"/>
+      <circle cx="86" cy="78" r="2.3" fill="#f3d999"/>
+      <path d="M86 86q-5 9 0 13 5-4 0-13" fill="currentColor" stroke="#ebbd73" stroke-width="1.2"/>
+    </g>
+    <g id="sage-beard">
+      <path d="m43 86 15 2 13-4 17-18-7 21 8 24-6-2q-1 23-25 44l14-25-17 17 2-11-26 30 11-23-9 4 14-24 4-20 10-6-9-1-16 5Z" fill="url(#moon)" stroke="#12242b" stroke-width="1.3"/>
+      <path d="m43 94 12-4 10 1 15-13m-28 25q4 20-10 37m27-42-11 33m18-37-3 22" fill="none" stroke="#435663" stroke-width="1.8"/>
+    </g>
+  </defs>
+</svg>

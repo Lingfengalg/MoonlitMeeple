@@ -1,0 +1,23 @@
+{
+  "origin": "https://gitee.com/qsgs-fans/gamemode.git",
+  "revision": "e1fcc5570973d81077576591046858758fbb7b65",
+  "files": {
+    "LICENSE": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+    "README.md": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "pkg/derived_cards/init.lua": "9354ead42c59738fb9073c1432671060e6b3456a",
+    "pkg/derived_cards/skills/daggar_in_smile.lua": "c2fd597326ca1f7b852bcc7c747ef6e05c2cf5fd",
+    "pkg/derived_cards/skills/enemy_at_the_gates.lua": "10d56e73c51cb624bc0758c01fe96fc3175de52e",
+    "pkg/derived_cards/skills/honey_trap.lua": "d83c389d2d9e8ada12b2ddfe2611bad05c686266",
+    "pkg/derived_cards/skills/mobile__enemy_at_the_gates.lua": "0ef00f24705e9acc64df014784a39e689c84a808",
+    "pkg/derived_cards/skills/peace_spell.lua": "4ee5e93c36c95109fba964d081331eed521e0fb7",
+    "pkg/derived_cards/skills/raid_and_frontal_attack.lua": "5d47806b516264ff660c0ecf416a8a6eafa2ed58",
+    "pkg/derived_cards/skills/redistribute.lua": "549196b6bf12df7dc3240e2d7d3c8c0bd19be0d7",
+    "pkg/derived_cards/skills/shade.lua": "85aa9c7a8cd6ef6816d26f70ecefe5cbfc6ece8a",
+    "pkg/derived_cards/skills/underhanding.lua": "7e0375e92103f41c8275c8864f3fb38ec73b997e",
+    "pkg/gamemodes/1v2.lua": "ce2dd56f30d3c8f501c0609225c1046d7f487ff1",
+    "pkg/gamemodes/1v2_brawl.lua": "271c4c9df723e7a8de1393147fe4a2f9cc36395a",
+    "pkg/gamemodes/2v2.lua": "35eef702a20b866483a870923405e10a2a4b0c88",
+    "pkg/gamemodes/rule_skills/1v2_brawl.lua": "ad881814cc11690b9aeb1ba6c8eec07511058420",
+    "pkg/gamemodes/rule_skills/2v2.lua": "6094369be0b15c346dfeb7a2caf9dd6d31e90c01"
+  }
+}

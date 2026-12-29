@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Only user-selected bitmap URLs may be assigned by pack.js. The actual target,
+   enabled state, numeric value and displayed skill always come from the server. */
+.pack-bitmap { display:block; object-fit:contain; max-width:100%; pointer-events:none; user-select:none; }
+.pack-bitmap.pack-seat, .detail-art .pack-bitmap { width:100%; height:100%; }
+.pack-small { display:inline-block; height:1.24em; width:1.24em; vertical-align:-.2em; margin-right:.2em; }
+.pack-has-lobby #app :is(.stage) { background-image:var(--pack-lobby); background-size:cover; background-position:center; }
+.pack-has-game #app:is([data-stage=game],[data-stage=over]) .stage { background-image:var(--pack-game); background-size:cover; background-position:center; }
+.pack-has-game #app:is([data-stage=game],[data-stage=over]) .stage::before { background:linear-gradient(#04182099, #081d2659 44%,#04182099); }
+.pack-has-back #app :is(.fx-back,.fx-draw),.pack-has-back .fx-part :is(.fx-back,.fx-draw) { background:var(--pack-back) center / 100% 100% no-repeat; border:0; }
+.pack-has-back .piles > span:first-child .icon { background:var(--pack-back) center / contain no-repeat; color:transparent; }
+.pack-plate,.pack-edge,.pack-fate,.pack-turned,.pack-chain { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+.pack-chain { top:36%; height:24%; }
+.pack-fate { top:13%; left:13%; width:74%; height:60%; object-fit:contain; }
+.pack-turned { opacity:.7; }
+.regalia .war-figure.pack-portrait { object-fit:cover; object-position:center 32%; inset:0; width:100%; height:100%; }
+.general-choice .regalia .war-figure.pack-portrait { inset:0; width:100%; height:85%; }
+.regalia :is(.pack-portrait,.pack-no-portrait,.pack-plate) + .emblem { display:none; }
+.regalia .pack-no-portrait { opacity:.55; width:68%; left:16%; top:5%; height:58%; }
+.regalia .crest-kingdom:has(.pack-crest), .general-choice .crest-kingdom:has(.pack-crest) { background:none; padding:0; clip-path:none; }
+.pack-crest { width:100%; max-height:32px; object-fit:contain; }
+.pack-role { width:auto; height:1.4em; max-width:3.3em; max-height:28px; }
+.actor .role:has(.pack-role) { background:none; border:none; padding:0; }
+.pack-hand { width:1em; height:1em; }
+.jade-bars i:has(.pack-jade) { height:12px; width:9px; background:none; transform:none; }
+.pack-jade { width:100%; height:100%; }
+.pack-gear { height:1.4em; width:auto; max-width:2.1em; }
+.attachments .pack-gear { width:100%; height:1.45em; }
+.pack-has-equip .equipped .worn:not(:hover) { background-image:linear-gradient(#08192388,#08192399),var(--pack-equip); background-size:cover; }
+.skill .pack-small { order:-1; width:1em; margin:0; }
+.pack-has-skill .skill-wrap .skill:enabled:not(:hover),
+.pack-has-disabled .skill-wrap .skill:disabled,
+.pack-has-pressed .skill-wrap.chosen .skill:enabled:not(:hover) {
+  background:linear-gradient(#0003,#0005),var(--pack-skill) center / 100% 100% no-repeat;
+  color:#fff6d5; text-shadow:0 1px 3px #040f12;
+}
+.pack-has-disabled .skill-wrap .skill:disabled { background-image:linear-gradient(#0005,#0007),var(--pack-disabled); background-size:100% 100%; }
+.pack-has-pressed .skill-wrap.chosen .skill:enabled:not(:hover) { background-image:linear-gradient(#0003,#0005),var(--pack-pressed); background-size:100% 100%; }
+.paper.with-ink::before { content:none; }
+.paper.with-ink > .pack-card { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+.paper.with-ink .pip { top:3%; left:3%; font-size:clamp(10px,15cqw,18px); text-shadow:0 0 4px #fff,0 0 1px #fff; }
+.pip .pack-value { width:1em; height:1em; margin-inline:auto; }
+.paper.with-ink .card-title { bottom:3%; left:3%; width:74%; color:#251907; background:#fff2cedb; box-shadow:0 0 4px #fff4ce66; font-size:clamp(11px,15cqw,21px); line-height:1.22; }
+.paper.with-ink .card-title.long { font-size:clamp(9px,11cqw,17px); }
+.paper.with-ink .card-class { display:none; }
+.index-hero .pack-portrait, .index-hero .pack-card { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.index-tile .index-hero .pack-portrait { object-fit:cover; object-position:center 27%; }
+.index-hero .pack-miss { position:absolute; right:0; bottom:0; font-size:10px; line-height:1.6; color:#e4d9c5; background:#04171cc7; padding-inline:5px; }
+@media(max-width:830px),(max-height:550px) {
+  .actor .jade-bars i:has(.pack-jade) { width:6px; height:9px; }
+  .attachments .pack-gear { height:1.28em; }
+  .skill .pack-small { width:.92em; }
+}

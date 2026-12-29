@@ -1,0 +1,229 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Local brush lettering, wood grain and carved discs. No image or font downloads. */
+.xiangqi{
+  --rail:#caa87163;--paper:#f6e5c5;--muted:#c9c7b6;--gold:#f2c37d;
+  --line:#643719;--mark:#19563e;--red:#a52b21;
+  --script:'KaiTi','STKaiti','Kaiti SC','Noto Serif CJK SC','SimSun',serif;
+  --aside:clamp(286px,25vw,348px);
+  --edge:min(684px,calc(100vw - var(--aside) - 70px),calc(86dvh - 81px));
+  flex:1;min-width:0;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;
+  color:var(--paper);font-variant-numeric:tabular-nums;
+  background:repeating-linear-gradient(70deg,#f5d9a009 0 1px,transparent 1.6px 9px),
+    repeating-linear-gradient(-70deg,#f5d9a008 0 1px,transparent 1.6px 9px),
+    radial-gradient(ellipse at 39% 40%,#435344,#203933 49%,#10282a 79%,#091e20);
+}
+.xiangqi .xq-desk{
+  margin:auto;max-width:100%;padding:12px 0 20px;box-sizing:content-box;
+  display:grid;grid-template-columns:var(--edge) var(--aside);
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;
+  grid-template-areas:'board away' 'board banner' 'board journal' 'board home' 'board actions';
+  height:calc(var(--edge) * 1.144444);
+  gap:clamp(9px,1.8dvh,17px) clamp(18px,2.45vw,40px);
+}
+.xiangqi .xq-board{
+  position:relative;grid-area:board;background-color:#e3b36e;color:#4d3018;
+  background-image:repeating-linear-gradient(93deg,transparent 0 1px,#96531a0c 1px 2.1px,transparent 2.4px 6px),
+    repeating-linear-gradient(86deg,transparent 0 5px,#a8662017 6px 7px,#ffe3a319 7.5px 9px,transparent 10px 15.3px),
+    radial-gradient(ellipse at 50% 48%,#ffe5ac86 0,#f8cf7c45 54%,#a9632c4d),
+    linear-gradient(102deg,#ddaa63,#f6d395 34%,#e3b36e 66%,#ebc484);
+  border-radius:7px;box-shadow:0 0 0 2px #68351e,0 0 0 5px #a05528,0 0 0 7px #462217,
+    inset 0 0 18px #864619b3,0 8px 0 5px #522718,0 15px 32px 4px #04150fe0;
+  container-type:inline-size;user-select:none;
+}
+.xiangqi .xq-field{position:absolute;inset:2.8% 1.4%}
+.xiangqi .xq-lines{
+  position:absolute;inset:5% 5.55555%;display:grid;grid-template-columns:repeat(8,1fr);
+  grid-template-rows:repeat(9,1fr);pointer-events:none;
+  outline:2px solid var(--line);outline-offset:3px;
+  box-shadow:0 0 0 1px var(--line);
+}
+.xiangqi .xq-box{border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.xiangqi .xq-box:nth-child(n+34):nth-child(-n+40){border-left:none}
+.xiangqi .xq-descend{background:linear-gradient(to top right,transparent calc(50% - .7px),var(--line) 50%,transparent calc(50% + 1.1px))}
+.xiangqi .xq-ascend{background:linear-gradient(to top left,transparent calc(50% - .7px),var(--line) 50%,transparent calc(50% + 1.1px))}
+.xiangqi .xq-river{
+  position:absolute;inset:44.44444% 0;display:flex;align-items:center;justify-content:space-around;
+  font:900 5.4cqw/1 var(--script);color:#633816;text-shadow:0 1px #ffe2a9bf;
+}
+.xiangqi .xq-legend{display:block;transform:scaleX(1.09)}
+.xiangqi .xq-legend:last-child{transform:rotate(180deg) scaleX(1.09)}
+.xiangqi .xq-north,.xiangqi .xq-south{
+  position:absolute;inset:0 1.4% auto;height:5%;display:flex;justify-content:space-around;align-items:center;
+  font:700 clamp(10px,2.5cqw,17px)/1 var(--script);color:#734018;
+}
+.xiangqi .xq-south{inset:auto 1.4% 0}
+.xiangqi .xq-grid{
+  position:absolute;inset:0;display:grid;
+  grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(10,minmax(0,1fr));
+}
+.xiangqi .xq-point{
+  display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;
+  position:relative;min-height:0;min-width:0;outline-offset:-2px;border-radius:50%;
+}
+.xiangqi .xq-point:disabled{opacity:1;cursor:default}
+.xiangqi .xq-point:focus-visible{outline:3px solid #226750}
+.xiangqi .xq-mark{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:13%}
+.xiangqi .xq-mark i{width:31%;height:31%;border:1.5px solid var(--line)}
+.xiangqi .xq-mark i:nth-child(1){border-width:0 1px 1px 0;place-self:end}
+.xiangqi .xq-mark i:nth-child(2){border-width:0 0 1px 1px;place-self:end start}
+.xiangqi .xq-mark i:nth-child(3){border-width:1px 1px 0 0;place-self:start end}
+.xiangqi .xq-mark i:nth-child(4){border-width:1px 0 0 1px;place-self:start}
+.xiangqi .xq-point:nth-child(9n+1) .xq-mark i:nth-child(odd),
+.xiangqi .xq-point:nth-child(9n) .xq-mark i:nth-child(even){visibility:hidden}
+.xiangqi .xq-piece{
+  width:86%;aspect-ratio:1;display:grid;place-items:center;position:relative;
+  pointer-events:none;container-type:inline-size;border-radius:50%;
+  background:repeating-linear-gradient(121deg,#dd9a4110 0 1px,transparent 1.5px 4px),
+    radial-gradient(circle at 37% 27%,#fff0c4,#ffdd9d 48%,#e4a75d 74%,#ad662f 95%);
+  box-shadow:0 0 0 1px #743815,0 2px 0 #733715,0 4px 5px #451c0eaf,
+    inset 0 1px 1px #fff9de,inset 0 -2px 2px #c07c3b;
+}
+.xiangqi .xq-red{color:#a22317}
+.xiangqi .xq-black{color:#25231f}
+.xiangqi .xq-piece::before,.xiangqi .xq-piece::after{
+  position:absolute;content:'';inset:7%;border:1.5px solid currentColor;border-radius:50%;pointer-events:none;
+}
+.xiangqi .xq-piece::after{inset:12%;opacity:.66;border-width:1px}
+.xiangqi .xq-glyph{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font:900 65cqw/1 var(--script);text-shadow:0 1px #fff1b9,0 -.5px #84391670;
+}
+.xiangqi .xq-selected,.xiangqi .xq-check,.xiangqi .xq-destination{
+  box-shadow:inset 0 0 0 max(2px,.5cqw) var(--mark);background:#7bd5a86b;
+}
+.xiangqi .xq-destination{--mark:#8f5b26;background:#ffed8d9e}
+.xiangqi .xq-check{--mark:#b02613;background:#a92815c7}
+.xiangqi .xq-origin::after,.xiangqi .xq-legal::after{
+  content:'';position:absolute;inset:34%;border-radius:50%;pointer-events:none;
+  border:2px solid #ffde9e;box-shadow:0 0 0 1px var(--mark);background:var(--mark);
+}
+.xiangqi .xq-origin:not(.xq-legal)::after{inset:37%;background:#fce8a2;box-shadow:0 0 0 1px #784319;border-color:#975325}
+.xiangqi .xq-legal.xq-filled::after{
+  inset:0;background:none;border:3px solid #a62713;box-shadow:inset 0 0 0 1px #ffec8c;
+}
+.xiangqi .xq-selected .xq-piece{translate:0 -5%}
+.xiangqi .xq-seat,.xiangqi .xq-journal,.xiangqi .xq-banner{
+  border:1px solid var(--rail);border-radius:10px;min-width:0;color:var(--paper);
+  background:linear-gradient(130deg,#172f2d,#0b2324ef);box-shadow:0 5px 16px #03171555;
+  padding:16px 18px;
+}
+.xiangqi .xq-seat,.xiangqi .xq-headline,.xiangqi .xq-log-title,.xiangqi .xq-dialog-top{
+  display:flex;align-items:center;justify-content:space-between;gap:9px;
+}
+.xiangqi .xq-away{grid-area:away}
+.xiangqi .xq-home{grid-area:home}
+.xiangqi .xq-seat{position:relative;overflow:hidden;min-height:92px}
+.xiangqi .xq-active{
+  border-color:#e7bf7d;box-shadow:inset 4px 0 #e6c080,0 0 0 2px #e7b06715;
+  background:linear-gradient(125deg,#375342,#162f29);
+}
+.xiangqi .xq-who,.xiangqi .xq-team,.xiangqi .xq-taken{display:flex;gap:3px;min-width:0}
+.xiangqi .xq-team{gap:10px;align-items:center}
+.xiangqi .xq-team .xq-piece{width:43px;flex:none}
+.xiangqi .xq-who,.xiangqi .xq-taken{flex-direction:column}
+.xiangqi .xq-name,.xiangqi .xq-result{
+  font:700 21px/1.3 var(--script);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;
+}
+.xiangqi .xq-who small,.xiangqi .xq-taken-count,.xiangqi .xq-counter,.xiangqi .xq-tip,.xiangqi .xq-log-title span{
+  color:var(--muted);white-space:nowrap;font-size:13px;
+}
+.xiangqi .xq-taken{align-items:flex-end;flex:none}
+.xiangqi .xq-taking{display:flex;gap:4px;max-width:120px;justify-content:flex-end;flex-wrap:wrap}
+.xiangqi .xq-captured{font:700 15px/1 var(--script);color:var(--gold)}
+.xiangqi .xq-captured small{margin-left:1px;font:11px/1 system-ui}
+.xiangqi .xq-banner{
+  grid-area:banner;display:flex;flex-direction:column;gap:6px;
+  background:linear-gradient(121deg,#6e3622,#3c271f);border-color:#b87c49;
+}
+.xiangqi .xq-danger{background:linear-gradient(121deg,#943827,#5e281e);border-color:#ffc28d}
+.xiangqi .xq-result{font-size:25px;color:#ffe0a9}
+.xiangqi .xq-counter,.xiangqi .xq-tip{color:#efddbc}
+.xiangqi .xq-journal{grid-area:journal;display:flex;flex-direction:column;overflow:auto;min-height:0;scrollbar-width:thin}
+.xiangqi .xq-log-title{border-bottom:1px solid var(--rail);font-size:16px;padding-bottom:10px}
+.xiangqi .xq-record{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;flex:1}
+.xiangqi .xq-no-moves{margin:auto;font:24px/1.5 var(--script);color:#c3aa7eb5}
+.xiangqi .xq-entry{
+  display:grid;grid-template-columns:28px 20px 1fr 16px 37px;
+  align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid #f5da9f1a;
+}
+.xiangqi .xq-coord,.xiangqi .xq-ply{color:#a7b9b0;font:13px/1.2 Consolas,monospace}
+.xiangqi .xq-notation{font:700 17px/1.3 var(--script)}
+.xiangqi .xq-red-mark,.xiangqi .xq-black-mark,.xiangqi .xq-warning{font-size:13px;color:#efb68c}
+.xiangqi .xq-red-mark{color:#ff9783}
+.xiangqi .xq-black-mark{color:#b9c9c5}
+.xiangqi .xq-actions{grid-area:actions;display:flex;gap:6px;min-width:0}
+.xiangqi .xq-btn,.xiangqi .xq-primary{
+  flex:1;min-height:42px;line-height:1.3;padding:6px;color:var(--paper);
+  border-radius:7px;background:#18352f;border:1px solid var(--rail);font-size:14px;white-space:nowrap;
+}
+.xiangqi .xq-btn[data-testid=xq-resign]{color:#ffb398}
+.xiangqi .xq-btn[data-testid=xq-clear]{color:#a1dfb7}
+.xiangqi .xq-primary,.xiangqi .xq-btn.xq-draw-on{
+  background:linear-gradient(#ffe0a5,#dbaf6c);color:#332214;font-weight:700;flex:1.25;
+}
+.xiangqi .xq-primary{width:100%}
+.xiangqi .xq-dialog{
+  width:min(420px,94vw);max-height:86dvh;padding:22px;border:1px solid #ebc98997;
+  color:var(--paper);background:linear-gradient(140deg,#254238,#122822);
+  border-radius:14px;box-shadow:0 16px 45px #01090870;overscroll-behavior:contain;
+}
+.xiangqi .xq-dialog h2{margin:0;font:700 23px/1.35 var(--script)}
+.xiangqi .xq-dialog-top{padding-bottom:12px;border-bottom:1px solid var(--rail);margin-bottom:14px}
+.xiangqi .xq-dialog h3{font-size:15px;margin:16px 0 4px;color:var(--gold)}
+.xiangqi .xq-dialog .xq-btn{flex:none;min-width:56px;min-height:37px}
+.xiangqi .xq-copy{margin:0 0 12px;font-size:14px;line-height:1.7;color:#d2dbce}
+@media(hover:hover){
+  .xiangqi .xq-point:enabled:hover{background:#ffe8a5aa}
+  .xiangqi .xq-btn:enabled:not(.xq-draw-on):hover{background:#416c57}
+}
+@media(max-height:650px){
+  .xiangqi .xq-seat,.xiangqi .xq-banner,.xiangqi .xq-journal{padding:9px 12px}
+  .xiangqi .xq-seat{min-height:66px}
+  .xiangqi .xq-team .xq-piece{width:37px}
+  .xiangqi .xq-name{font-size:17px}
+  .xiangqi .xq-result{font-size:19px}
+}
+@media(min-aspect-ratio:1/1) and (max-height:550px){
+  .xiangqi{--edge:clamp(214px,calc(86dvh - 82px),391px);--aside:clamp(241px,40vw,310px)}
+  .xiangqi .xq-desk{
+    grid-template-areas:'board away' 'board banner' 'board home' 'board actions';
+    grid-template-rows:auto minmax(56px,1fr) auto auto;gap:7px 19px;
+  }
+  .xiangqi .xq-journal{display:none}
+  .xiangqi .xq-seat{min-height:57px;padding:6px 9px}
+  .xiangqi .xq-banner{justify-content:center;padding:5px 10px;gap:1px}
+  .xiangqi .xq-tip,.xiangqi .xq-counter,.xiangqi .xq-who small,.xiangqi .xq-taken-count{font-size:12px}
+  .xiangqi .xq-btn{min-height:34px;font-size:13px}
+}
+@media(max-aspect-ratio:1/1),(max-width:590px){
+  .xiangqi{--edge:min(94vw,608px,max(278px,calc(86dvh - 266px)))}
+  .xiangqi .xq-desk{
+    grid-template-areas:'away' 'board' 'home' 'banner' 'actions';grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto calc(var(--edge) * 1.144444) auto auto auto;
+    gap:10px;box-sizing:border-box;width:var(--edge);height:auto;padding:7px 0 9px;
+  }
+  .xiangqi .xq-journal{display:none}
+  .xiangqi .xq-seat{min-height:60px;padding:6px 10px}
+  .xiangqi .xq-away{margin-bottom:3px}
+  .xiangqi .xq-home{margin-top:10px}
+  .xiangqi .xq-name{font-size:17px}
+  .xiangqi .xq-team .xq-piece{width:36px}
+  .xiangqi .xq-banner{padding:8px 12px;gap:3px}
+  .xiangqi .xq-result{font-size:19px}
+  .xiangqi .xq-btn{min-height:40px}
+  .xiangqi .xq-piece::before{border-width:1px}
+  .xiangqi .xq-piece::after{opacity:.45}
+}
+@media(max-aspect-ratio:1/1) and (max-height:750px){
+  .xiangqi .xq-desk{gap:8px;padding-block:5px}
+  .xiangqi .xq-seat{min-height:51px;padding:4px 8px}
+  .xiangqi .xq-banner{flex-direction:row;align-items:center;justify-content:space-between;padding:8px 10px}
+  .xiangqi .xq-counter{display:none}
+  .xiangqi .xq-tip,.xiangqi .xq-who small{font-size:12px}
+  .xiangqi .xq-result{font-size:16px}
+  .xiangqi .xq-btn{min-height:37px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .xiangqi .xq-destination .xq-piece{animation:xq-land .2s ease-out}
+  @keyframes xq-land{from{opacity:.5;translate:0 -5px}to{opacity:1;translate:0 0}}
+}

@@ -1,0 +1,19 @@
+{
+  "origin": "https://gitee.com/qsgs-fans/standard_ex.git",
+  "revision": "23220132669228bc6a42d8b9ecc1753e3671d42e",
+  "files": {
+    "LICENSE": "818433ecc0e094a4db1023c68b33f24344643ad8",
+    "pkg/general/skills/biyue.lua": "8ae1ed3da66aafb23b86848775d62c56acc4d04a",
+    "pkg/general/skills/fanjian.lua": "fa7c0c59319997f10fa25311ba0cd240608df6ff",
+    "pkg/general/skills/guanxing.lua": "0387c16022eb4a2de8167f2a66d54633a3110d73",
+    "pkg/general/skills/jizhi.lua": "b3ad1442598575b661ddea1035a5dc374ca9f695",
+    "pkg/general/skills/paoxiao.lua": "9fc758e212f10cedc4723964630d5b641288096f",
+    "pkg/general/skills/qiaomeng.lua": "bce7fc0eb3b9048b91a5c7e425cee63addf6db33",
+    "pkg/general/skills/tuxi.lua": "6a960ac17f617e88b805c5aba500aac4641b12b4",
+    "pkg/general/skills/wusheng.lua": "f88994f6b20e61874706188130a512898496b59b",
+    "pkg/general/skills/xunxun.lua": "921570965acb39a62174ddad8d09d10947320423",
+    "pkg/general/skills/yiji.lua": "5fc840af3a28b0cf8df0631b4e869b4299903436",
+    "pkg/general/skills/yingzi.lua": "3291d441cb8033cf713900780bdac99d8716a110",
+    "pkg/general/skills/zhiheng.lua": "5ff56e16d1f53895dc4d86f9aa40a9cfcbb53ba8"
+  }
+}

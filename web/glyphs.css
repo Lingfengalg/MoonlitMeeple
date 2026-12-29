@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* GNOME Project, Adwaita 46.0. Original SVGs use LGPL v3. See docs/icons.md. */
+.icon.gn-symbol, [data-testid="voice-enable"]::before, .index-filters::before {
+  background-color: currentColor;
+  -webkit-mask: var(--glyph) center / contain no-repeat;
+  mask: var(--glyph) center / contain no-repeat;
+}
+.gn-close { --glyph:url("./window-close-symbolic.svg"); }
+.gn-copy { --glyph:url("./edit-copy-symbolic.svg"); }
+.gn-help { --glyph:url("./system-help-symbolic.svg"); }
+.gn-open { --glyph:url("./document-open-symbolic.svg"); }
+.gn-redo { --glyph:url("./view-refresh-symbolic.svg"); }
+.gn-settings { --glyph:url("./preferences-system-symbolic.svg"); }
+.platform-back .gn-back { --glyph:url("./go-previous-symbolic.svg"); transform:none; }
+.masthead .gn-symbol { width:1.1em; height:1.1em; }
+.index-filters { position:relative; }
+.index-filters::before, [data-testid="voice-enable"]::before {
+  content:""; display:inline-block; width:16px; height:16px; vertical-align:-0.16em;
+}
+[data-testid="voice-enable"]::before { --glyph:url("./audio-volume-muted-symbolic.svg"); margin-right:6px; }
+[data-testid="voice-enable"][aria-pressed="true"]::before { --glyph:url("./audio-volume-high-symbolic.svg"); }
+.index-filters::before {
+  --glyph:url("./edit-find-symbolic.svg");
+  position:absolute; pointer-events:none; top:50%; transform:translateY(-50%); left:32px; color:var(--gold);
+}
+.index-filters .index-query { padding-left:36px; }
+@media (max-width:1000px) { .masthead .gn-settings { display:none; } }
+@media (max-width:740px) { .index-filters::before { top:31px; left:21px; } }
+@media (max-height:510px) and (orientation:landscape) { .index-filters::before { top:50%; left:21px; } }

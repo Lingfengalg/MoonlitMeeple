@@ -1,0 +1,3 @@
+# Python 3.14 x64 Windows. Only install wheels whose digest matches the release.
+lupa==2.9 --hash=sha256:401b21bf9fe9ffb8f2a2f071b9c6495a68e956be4fea2fb643d496a1f740f612
+websockets==17.1 --hash=sha256:2a4dc6ef83f4559e0d05f313a375cb38f63c986096a9da99fe94fdd779d313e5 --hash=sha256:f221081107b8c48184d99f7019604486376e7ef826037e70aad6b02540732c23

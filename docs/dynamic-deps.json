@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "scope": "2026-12-27. FreeKill dynamic dependencies resolved from pinned GPL Lua. Register skills by exact key. Use only the xushi declaration in yj2017/init.lua. Do not run that full package.",
+  "source": {
+    "tenyear": "8a881b9ee3c622170be4c1b98fd511731ebc21a1",
+    "freekill-core": "61969e9ea932a208682e722b042190176641ef7d"
+  },
+  "repositories": {
+    "yj": {
+      "origin": "https://gitee.com/qsgs-fans/yj.git",
+      "revision": "f704d22aea70558d247ad57bf28e96bb33dcf8ce",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/yj2011/skills/jueqing.lua": {
+          "blob": "b6a9331e452eb22b662924ad0f47275a1f0e7c23",
+          "bytes": 546,
+          "kind": "skill",
+          "expectedSkill": "jueqing",
+          "requiredBy": [
+            "ty_ex__zhangchunhua"
+          ],
+          "via": "ty_ex__jueqing"
+        },
+        "pkg/yj2017/init.lua": {
+          "blob": "f91d1383ff9d19b824788bda67d30ffa9fbde2f8",
+          "bytes": 2862,
+          "kind": "general-declaration",
+          "expectedGeneral": "xushi",
+          "declarationLine": 54,
+          "requiredSkills": [
+            "wengua",
+            "fuzhu"
+          ],
+          "requiredBy": [
+            "ty__sunyi"
+          ],
+          "via": "xiongyis",
+          "initiallySelectable": false
+        },
+        "pkg/yj2017/skills/fuzhu.lua": {
+          "blob": "356a66d1cd2b8ca88c209d588502b0629d3da345",
+          "bytes": 2301,
+          "kind": "skill",
+          "expectedSkill": "fuzhu",
+          "requiredBy": [
+            "xushi"
+          ],
+          "via": "xiongyis"
+        },
+        "pkg/yj2017/skills/wengua.lua": {
+          "blob": "8753d10e40df2647bd5a73659bb5cd3d4f6b5be5",
+          "bytes": 1570,
+          "kind": "skill",
+          "expectedSkill": "wengua",
+          "requiredBy": [
+            "xushi"
+          ],
+          "via": "xiongyis"
+        },
+        "pkg/yj2017/skills/wengua_active.lua": {
+          "blob": "9d1a6340f547ed6c158385bc0797c1801ca96970",
+          "bytes": 2651,
+          "kind": "skill",
+          "expectedSkill": "wengua&",
+          "requiredBy": [
+            "xushi"
+          ],
+          "via": "wengua"
+        },
+        "pkg/yj2013/skills/chengxiang.lua": {
+          "blob": "d1520772d20c865c2ef431ef5660e9c1d06bd8b1",
+          "bytes": 1644,
+          "kind": "skill",
+          "expectedSkill": "chengxiang",
+          "requiredBy": [
+            "ty_ex__caochong"
+          ],
+          "via": "ty_ex__chengxiang: Fk.poxi_methods.chengxiang"
+        }
+      }
+    },
+    "shzl": {
+      "origin": "https://gitee.com/qsgs-fans/shzl.git",
+      "revision": "20e0628108ab1a4f17f8f8b7694b5e36e8a01af5",
+      "license": "GPL-3.0",
+      "licenseBlob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "files": {
+        "pkg/forest/skills/xingshang.lua": {
+          "blob": "5c536301424b16bb2e95dfbb469d63ad29afc50a",
+          "bytes": 1024,
+          "kind": "skill",
+          "expectedSkill": "xingshang",
+          "requiredBy": [
+            "ty_wei__caopi"
+          ],
+          "via": "sugang"
+        }
+      }
+    }
+  }
+}

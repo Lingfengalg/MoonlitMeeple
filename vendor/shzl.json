@@ -1,0 +1,21 @@
+{
+  "origin": "https://gitee.com/qsgs-fans/shzl.git",
+  "revision": "20e0628108ab1a4f17f8f8b7694b5e36e8a01af5",
+  "files": {
+    "LICENSE": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+    "pkg/fire/skills/bazhen.lua": "530e906bf770706cd81dcbe294b4215c51f1c3d4",
+    "pkg/fire/skills/kanpo.lua": "ca14be323745a6f5a79fe5b9a4aca55f855e465c",
+    "pkg/forest/skills/benghuai.lua": "ad2fd001fb46d5a47e45c87f31bf4ff418e2a0fe",
+    "pkg/forest/skills/fangzhu.lua": "2c081b73d232fabae38540725cbb911806d570b1",
+    "pkg/forest/skills/wansha.lua": "6143ab1ea2f670487e345ad50c238edef6bbc970",
+    "pkg/forest/skills/xingshang.lua": "5c536301424b16bb2e95dfbb469d63ad29afc50a",
+    "pkg/forest/skills/yinghun.lua": "e5f3333e8b71878bd975e62a0747a73f5910461d",
+    "pkg/god/skills/gongxin.lua": "cea57de4f0a3f8111acf3a0853a2cc9b0a3ac786",
+    "pkg/god/skills/kuangbao.lua": "48717133cc295d45b0e82cc3b196622b91fc010b",
+    "pkg/god/skills/shenfen.lua": "4e7ac7433492436c7d346b1066ab87367adb3616",
+    "pkg/mountain/skills/guzheng.lua": "b9d67c007b0ef395587849dad146fe70e2bcda85",
+    "pkg/mountain/skills/tiaoxin.lua": "7cf763b594307fc8e6d21c5bc268d07d22222fd5",
+    "pkg/mountain/skills/zhijian.lua": "25a27fa6d590715a722074bd9911d723c1af92b5",
+    "pkg/thunder/skills/congjian.lua": "266c81600d6eb23d32a6b9b022a51c9116008482"
+  }
+}

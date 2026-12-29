@@ -1,0 +1,31 @@
+{
+  "origin": "https://gitee.com/qsgs-fans/utility.git",
+  "revision": "eb79e51e5c597d37f1650de5b3ef78aa11ddf888",
+  "files": {
+    "LICENSE": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+    "_base.lua": "a564707544f53459c40ea75859a0a56f3beaa6b6",
+    "aux_events/delayed_pindian.lua": "6f230c8e98e1dfc37ad7a3bd4996f2a3cdce5079",
+    "aux_events/discussion.lua": "d3890f4f75ab2504197ec02b7b54ba04a1d9aa3a",
+    "aux_events/general_appear.lua": "2cf6234d461e98cb68f8f3339d530c602df2d9d6",
+    "aux_events/joint_pindian.lua": "cd4f95c035638b9c41bbd9d9bd630fb3df10a445",
+    "aux_events/present.lua": "0fdd3b84a857e0c471919744132a26b81067b6bd",
+    "aux_skills/add_and_cancel_target.lua": "f655bb843573ee8d22032b5607775ba86fedf63e",
+    "aux_skills/choose_cards_mutlipat_skill.lua": "ceb2b240ee9c923775903e2ae490a13712b9cd92",
+    "aux_skills/connected_cards_rule.lua": "cadcfadb1929884b1b51d21a64aed5b834a19489",
+    "aux_skills/dawu.lua": "879475dbcb08beb8ea1f7def15e82239f8cf1fcd",
+    "aux_skills/global_slash_targetmod.lua": "df7c44c438990b9d0c5ebbce0acbf9cd1b7a3c15",
+    "aux_skills/init.lua": "bc5b4aae255f616d6225e3e3fe0ffd5aba8dfbd6",
+    "aux_skills/kuangfeng.lua": "d0cb59ba4eae6f404f8586647ed08914576d6518",
+    "aux_skills/premeditate_rule.lua": "261b43124a1daf6faf2b2500ab9cfb47b2994d98",
+    "aux_skills/realcard_viewas.lua": "c574e9f22a100fdc476e8878bbe3988dadf4d81e",
+    "aux_skills/ren_pile_trigger.lua": "434946e68b677c4bf37550bdba93bc38e8947aa8",
+    "aux_skills/this_turn_discarded_recorder.lua": "f03de96db1888dbc46d80712d5bf3c7c0b6105bd",
+    "aux_skills/use_card_recorder.lua": "ace0ae247bb3d51c2454e860b93ab96e5289b166",
+    "aux_skills/zhengsu_recorder.lua": "e320413d0cbf0b1705d1793d7f681dfcf0d3c7b6",
+    "init.lua": "e0a6d979214229710024d74b151be96e78f0fc23",
+    "mobile_util.lua": "d43d50b16e19fd58af6c26a658d0e4a99aa0cccd",
+    "qml_mark.lua": "d0bc980e49ecb524c8fdbc95714d7d7c93149d0e",
+    "target_tip.lua": "ad0f61da39462c4fa6839fd1198610154504d28d",
+    "utility.lua": "0ffe8cd6e6cb736843c6e2d42753a31e1b92a827"
+  }
+}
