@@ -217,6 +217,9 @@ dialog::backdrop{background:#041013bf;backdrop-filter:blur(5px)}
 #shelf .ty-pair button{min-height:44px;flex:1;min-width:5.3em;max-width:9em;padding:4px;border-radius:5px;font-size:14px;font-weight:600;border:1px solid #87b7a966}
 #shelf .ty-pair .ty-solo{background:#edcb8e;color:#1d2a27;border-color:#edcb8e}
 #shelf .ty-friends{background:#1a3434;color:#d9ede0}
+#shelf .ty-pair .ty-arena{flex:1 0 100%;max-width:none;background:linear-gradient(115deg,#154439,#193733);color:#a6f0d3;border-color:#70c4a5aa}
+.ty-links{display:flex;flex-wrap:wrap;gap:6px 20px;margin:10px 0;font-size:14px}
+.ty-links a{color:#a2e6d5;text-underline-offset:4px}
 #shelf .ty-pair button:hover{filter:brightness(1.15)}
 #sheet h2{margin-top:0;padding-right:36px;font-size:25px}
 #sheet .flag{min-height:44px}#sheet .flag input{width:18px;height:18px}

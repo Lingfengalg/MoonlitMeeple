@@ -32,23 +32,36 @@ def origin(url, *, path=False):
 
 
 def validate(p):
-    require(type(p) is dict and set(p)=={
+    require(type(p) is dict and p.get("game") in ("xiangqi","shogi","taikyoku"))
+    ty = p["game"]=="taikyoku"
+    fields = {
         "v","type","game","revision","match","me","turn","board","ply","last",
-        "check","legal","reserves","recent","budgetMs"})
-    require(p["game"] in ("xiangqi","shogi") and p["type"]=="think")
+        "check","legal","reserves","recent","budgetMs"}
+    if ty:
+        fields.add("noProgress")
+    require(set(p)==fields and p["type"]=="think")
     for k in ("revision","match","me","turn","ply","budgetMs","v"):
         require(type(p[k]) is int and 0 <= p[k] <= 2**53-1)
     require(p["me"]==p["turn"] and p["me"] in (1,2) and p["v"]==1 and p["budgetMs"] in (3500,12000))
     x = p["game"]=="xiangqi"
-    move = r"[a-i][0-9][a-i][0-9]" if x else r"(?:[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i])"
-    face = r"[rnbakcpRNBAKCP]?" if x else r"(?:\+?[plnsgbrkPLNSGBRK])?"
-    require(type(p["board"]) is list and len(p["board"])==(90 if x else 81))
-    require(all(type(v) is str and re.fullmatch(face,v) for v in p["board"]))
-    require(type(p["legal"]) is list and 0<len(p["legal"])<=1024)
+    if ty:
+        move = r"[0-9a-z]{4}(?:[+rR]|[aAiI][0-9a-z]{2})?"
+        require(type(p["board"]) is list and len(p["board"])==1296)
+        require(all(type(v) is int and -301<=v<=301 for v in p["board"]))
+        require(type(p["noProgress"]) is int and 0<=p["noProgress"]<1000)
+        require(p["check"]=="" and p["reserves"]==[])
+    else:
+        move = r"[a-i][0-9][a-i][0-9]" if x else r"(?:[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i])"
+        face = r"[rnbakcpRNBAKCP]?" if x else r"(?:\+?[plnsgbrkPLNSGBRK])?"
+        require(type(p["board"]) is list and len(p["board"])==(90 if x else 81))
+        require(all(type(v) is str and re.fullmatch(face,v) for v in p["board"]))
+    require(type(p["legal"]) is list and 0<len(p["legal"])<=(100000 if ty else 1024))
     require(all(type(v) is str and re.fullmatch(move,v) for v in p["legal"]))
     require(type(p["recent"]) is list and len(p["recent"])<=12 and
             all(type(v) is str and re.fullmatch(move,v) for v in p["recent"]))
     require(p["last"]=="" or type(p["last"]) is str and re.fullmatch(move,p["last"]))
+    if ty:
+        return
     require(type(p["check"]) is str and (p["check"]=="" or re.fullmatch(
         r"[a-i][0-9]" if x else r"[1-9][a-i]",p["check"])))
     require(type(p["reserves"]) is list and len(p["reserves"])==(0 if x else 2))
@@ -273,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403)
         try:
             n=int(self.headers["Content-Length"])
-            require(0<n<=65536)
+            require(0<n<=(2**21 if s.mode=="strategy" and self.path=="/move" else 65536))
             msg=json.loads(self.rfile.read(n))
             if not s.gate.acquire(blocking=False):
                 return self.reply(409)
@@ -350,7 +363,7 @@ button,input,textarea{width:100%;box-sizing:border-box;border:1px solid #64634a;
 const site=__SITE__,mode=__MODE__,el=id=>document.getElementById(id);
 el('title').textContent=mode==='map'?'Dungeon Revealer · 只读地图':mode==='dm'?'主持助理 · 核对摘要':'双机策略赛 · 本机 CPU';
 el('site').textContent=site;
-let channel,session,working=false;
+let channel,session,working=false,pending;
 function info(text){el('info').textContent=text}
 async function post(path,payload){
   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
@@ -360,7 +373,11 @@ async function post(path,payload){
 }
 function failed(){info('本机执行未完成。请检查终端，重新连接。');channel.postMessage({type:'failed'});}
 async function run(data){
-  if(!session||working)return;
+  if(!session)return;
+  if(working){
+    if(mode==='strategy'&&data.type==='think')pending=data;
+    return;
+  }
   working=true;
   try{
     if(mode==='map'&&data.type==='inspect'&&el('mapbox').hidden){
@@ -401,7 +418,10 @@ async function run(data){
       channel.postMessage({type:'move',revision:data.revision,index:result.index});
       info('已选择 '+data.legal[result.index]+'。请保留此窗口，返回游戏看棋。');
     }
-  }catch{failed();}finally{working=false;}
+  }catch{pending=null;failed();}finally{
+    working=false;
+    if(pending){const next=pending;pending=null;run(next);}
+  }
 }
 addEventListener('message',e=>{
   if(channel||e.origin!==site||e.source!==opener||!e.ports[0]||e.data?.type!=='moonlit-pair'||e.data.mode!==mode)return;

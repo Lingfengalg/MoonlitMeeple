@@ -39,7 +39,8 @@ export function connectLocal(mode,port,receive,fail){
   return {close,send:data=>{if(connected&&!closed)channel.port1.postMessage(data);}};
 }
 
-export function helperCommand(mode,port){
+export function helperCommand(mode,port,game){
+  const script=game==='taikyoku'?'tools/taikyoku_strategy.py':'tools/example_strategy.py';
   return 'python tools/local_agent.py --site '+location.origin+' --port '+port+
-    (mode==='map'?' --dr-map MAP_ID --dr-port 3000':mode==='dm'?' --dm':' --strategy tools/example_strategy.py');
+    (mode==='map'?' --dr-map MAP_ID --dr-port 3000':mode==='dm'?' --dm':' --strategy '+script);
 }

@@ -18,6 +18,10 @@ from server.registry import GAMES
 
 def position(g,key,rev,recent):
     p=g.view(g.turn)
+    if key=="taikyoku":
+        return dict({k:p[k] for k in ("turn","board","legal","last","ply","noProgress")},
+                    type="think",v=1,game=key,revision=rev,match=1,me=p["turn"],
+                    check="",reserves=[],recent=recent,budgetMs=3500)
     return dict({k:p[k] for k in ("turn","board","legal","check","last","ply")},
                 type="think",v=1,game=key,revision=rev,match=1,me=p["turn"],
                 reserves=p.get("reserves",[]),recent=recent,budgetMs=12000)
@@ -96,7 +100,7 @@ class AgentTest(unittest.TestCase):
             self.assertEqual(client.return_value.request.call_count,2)
 
     def test_strategy_input(self):
-        for key in ("xiangqi","shogi"):
+        for key in ("xiangqi","shogi","taikyoku"):
             g=GAMES[key].engine([dict(id=i) for i in (1,2)],1,{"arena":True},seed=1)
             p=position(g,key,1,[])
             helper.validate(p)
@@ -113,6 +117,27 @@ class AgentTest(unittest.TestCase):
                 self.assertEqual(helper.compute(Path('local.py'),dict(p,budgetMs=3500)),0)
                 self.assertEqual(invoke.call_args.kwargs['timeout'],3.5)
                 self.assertNotIn('MOONLIT_DM_KEY',invoke.call_args.kwargs['env'])
+
+    def test_taikyoku_connector(self):
+        g=GAMES["taikyoku"].engine([dict(id=i) for i in (1,2)],1,{"arena":True})
+        p=position(g,"taikyoku",1,[])
+        s=self.local(Path("tools/taikyoku_strategy.py").resolve())
+        status,auth=post(s,"/pair",dict(code=s.pin))
+        self.assertEqual(status,200)
+        for bad in (dict(noProgress=1000),dict(board=[True]*1296),dict(board=[302]*1296),
+                    dict(check="00"),dict(legal=["abcdA"]),dict(legal=["abcd+zz"])):
+            with self.assertRaises(ValueError):
+                helper.validate(p | bad)
+        helper.validate(p | dict(legal=["wh1hr","abcd+","abcdAef","ababi00","ababI00"]))
+        for rev in (1,2):
+            p=position(g,"taikyoku",rev,[g.last] if g.last else [])
+            if rev==1:
+                p["legal"]*=18  # More than 64 KiB on the wire.
+            status,reply=post(s,"/move",dict(**auth,position=p))
+            self.assertEqual(status,200)
+            self.assertEqual(post(s,"/move",dict(**auth,position=p))[0],400)
+            g.act(g.turn,{"op":"move","m":p["legal"][reply["index"]]})
+        self.assertEqual(g.ply,2)
 
     def test_local_mirror(self):
         for key,mv in (("xiangqi","ucci"),("shogi","usi")):

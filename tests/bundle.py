@@ -260,6 +260,7 @@ def check_archive(path):
             "tests/owner_media.mjs","tests/room_chat.mjs","tests/player_path.mjs"})
         must_have.update({
             "tools/local_agent.py","tools/example_strategy.py","server/arena.py","server/native_client.py",
+            "tools/taikyoku_strategy.py","tools/taikyoku_match.py","docs/taikyoku-arena.md","tests/taikyoku-arena.mjs",
             "web/local-pair.js","web/field.css","web/court.css","web/cloud-seal.svg","web/table-foley.mp3",
             "docs/experience-review.md","docs/strategy-arena.md","docs/taikyoku-notices.txt","docs/taikyoku.md",
             "tests/taikyoku.mjs","tests/taikyoku-flow.mjs","tests/test_taikyoku.py","tests/test_taikyoku_room.py",

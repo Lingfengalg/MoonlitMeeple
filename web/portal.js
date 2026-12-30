@@ -190,8 +190,18 @@ function agentState(s){
   a.request=s.revision;a.since=performance.now();
   const {game,match,revision,me}=s;
   const {turn,board,ply,last,check,legal}=p;
-  a.link.send({type:'think',v:1,game,match,revision,me,turn,board,ply,last,check,legal,
+  a.link.send({type:'think',v:1,game,match,revision,me,turn,board,ply,last,check:check??'',legal,
+    ...(game==='taikyoku'?{noProgress:p.noProgress}:{}),
     reserves:p.reserves||[],recent:a.recent,budgetMs:s.arena.limitMs===5000?3500:12000});
+}
+function duelLinks(){
+  const box=node('div','ty-links');
+  for(const [label,path] of [['统一接口与教程','blob/main/docs/taikyoku-arena.md'],['下载源码与示例','archive/refs/heads/main.zip']]){
+    const link=node('a','',label);
+    link.href='https://github.com/Lingfengalg/MoonlitMeeple/'+path;
+    link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+  }
+  return box;
 }
 function pairAgent(){
   if(!state?.arena||!online)return;
@@ -200,7 +210,7 @@ function pairAgent(){
   const port=node('input');port.type='number';port.min='8790';port.max='8799';port.value='8790';port.dataset.testid='ai-port';
   const label=node('label','field');label.append(node('span','','本机端口'),port);
   const cmd=node('code','ai-command');
-  port.oninput=()=>cmd.textContent=/^879[0-9]$/.test(port.value)?helperCommand('strategy',port.value):'仅支持 8790 到 8799';
+  port.oninput=()=>cmd.textContent=/^879[0-9]$/.test(port.value)?helperCommand('strategy',port.value,game):'仅支持 8790 到 8799';
   port.oninput();
   const explain=node('p','sheet-copy','在自己电脑的项目根目录执行这行命令，可把示例路径换成自己审查过的策略。每步只读取本席的棋局，限时 '+(state.arena.limitMs/1000)+' 秒。');
   const tips=node('p','sheet-copy','配对码只填在弹出的 127.0.0.1 页面。比赛时保留窗口。每个人都要在自己的电脑上运行。');
@@ -228,6 +238,7 @@ function pairAgent(){
       sheet.close();notify('请在本机窗口完成确认');
     }catch(e){fail(e.message);}
   });go.dataset.testid='ai-pair';
+  if(game==='taikyoku')body.append(duelLinks());
   body.append(explain,label,cmd,tips,error,go);
 }
 function pairButton(s){
@@ -271,8 +282,21 @@ function routeFrame(root,last,take,check){
   board.append(stage);
   stage.onanimationend=event=>{if(event.target===stage)stage.remove();};
 }
+function downloadDuel(s){
+  const {match,position:p,arena:a}=s;
+  const result={v:1,game:'taikyoku',match,limitMs:a.limitMs,
+    players:s.players.map(({id,name})=>({id,name})),score:a.score,
+    ply:p.ply,winner:p.winner,reason:p.reason,message:p.message,counts:p.counts,
+    complete:a.record.length===p.ply,moves:a.record};
+  const file=new Blob([JSON.stringify(result,null,2)],{type:'application/json'});
+  const link=node('a');
+  link.href=URL.createObjectURL(file);
+  link.download='taikyoku-'+match+'-'+Date.now()+'.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
 function arenaDesk(root,s,module){
   const p=s.position,x=s.game==='xiangqi',side=id=>(x?['红方','黑方']:['先手','后手'])[id-1];
+  const ty=s.game==='taikyoku';
   const live=s.arena.ready.length===2&&!p.over;
   const m=root.arena??={rows:[],back:null},rows=m.rows,old=rows.at(-1);
   const advance=old&&old.p.ply+1===p.ply&&m.back===null&&!m.reconnecting&&m.running;
@@ -296,7 +320,7 @@ function arenaDesk(root,s,module){
     const i=m.back===null?rows.length-1:Math.max(0,rows.findIndex(r=>r.p.ply===m.back));
     const {p:q,take}=rows[i],past=i<rows.length-1;
     module.render(root,{...s,position:q},()=>false);
-    const strip=root.querySelector('.xq-banner,.sj-status'),bar=root.querySelector('.xq-actions,.sj-actions');
+    const strip=root.querySelector(ty?'.summary':'.xq-banner,.sj-status'),bar=root.querySelector(ty?'.actions':'.xq-actions,.sj-actions');
     strip.classList.add('ai-panel');strip.dataset.testid='ai-panel';
     const outcome=p.winner?side(p.winner)+'胜':'和棋';
     const clock=node('code'),title=node('strong','',past?'回看 · '+q.ply+' 手':p.over?outcome:live?side(p.turn)+' AI 思考中':s.arena.timedOut?(s.arena.timedOut===s.me?'本机策略超时，请重新连接':'对手超时 · 等待重连'):'暂停 · 等待绑定');
@@ -304,14 +328,22 @@ function arenaDesk(root,s,module){
     const last=q.history.at(-1)||'双机策略赛';
     const hint=node('span','',[last,take&&'吃子',q.check&&!last.includes('将军')&&'将军'].filter(Boolean).join(' · '));
     const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const animate=step&&m.fx&&!reduced&&!document.hidden&&!past;
+    const animate=!ty&&step&&m.fx&&!reduced&&!document.hidden&&!past;
     if(animate){
       if(q.check||take)hint.className='ai-flash';
       try{routeFrame(root,q.last,take,q.check);}catch{/* The rules and clock are independent of the drawing. */}
     }
     strip.classList.toggle('ai-end',!past&&p.over);
     strip.replaceChildren(title,clock,hint);
-    if(!past&&p.over)hint.append(' · '+(p.message||'本局结束'));
+    if(ty){
+      const [draws,first,second]=s.arena.score;
+      if(!past&&p.over){
+        title.dataset.testid='ty-result';
+        title.textContent=p.winner?s.players.find(v=>v.id===p.winner).name+' · '+outcome:outcome;
+      }
+      hint.dataset.testid='ty-score';
+      hint.textContent='第 '+q.ply+' 手　先手 '+first+' : '+second+' 后手　和 '+draws;
+    }else if(!past&&p.over)hint.append(' · '+(p.message||'本局结束'));
     clock.textContent=p.over?(past?outcome:'终局'):'就绪 '+s.arena.ready.length+'/2';
     if(live){
       const tick=()=>{
@@ -325,16 +357,25 @@ function arenaDesk(root,s,module){
       b.disabled=j<0||j>rows.length-1||j===i;return b;
     };
     bar.classList.add('ai-bar');
-    bar.replaceChildren(jump('上手',i-1),jump('下手',i+1),jump('实时 '+p.ply,rows.length-1),pairButton(s));
-    const fx=btn(m.fx&&!reduced?'棋效开':'棋效关','',()=>{
-      m.fx=!m.fx;
-      try{localStorage.setItem('jy.arena.fx',m.fx?'on':'off');}catch{}
-      draw();
-    });
-    fx.dataset.testid='arena-effects';fx.disabled=!!reduced;
-    fx.setAttribute('aria-pressed',String(m.fx&&!reduced));
-    fx.title=reduced?'系统已开启减少动态效果':'仅切换本机棋步动效';
-    bar.append(fx);
+    const notes=ty&&bar.querySelector('[data-testid="ty-history"]');
+    bar.replaceChildren(jump(ty?'前一手':'上手',i-1),jump(ty?'后一手':'下手',i+1),jump('实时 '+p.ply,rows.length-1),pairButton(s));
+    if(ty){
+      bar.append(notes);
+      if(p.over){
+        const save=btn(s.arena.record.length===p.ply?'导出战报':'导出部分战报','ty-save',()=>downloadDuel(s));
+        save.dataset.testid='ty-export';bar.append(save);
+      }
+    }else{
+      const fx=btn(m.fx&&!reduced?'棋效开':'棋效关','',()=>{
+        m.fx=!m.fx;
+        try{localStorage.setItem('jy.arena.fx',m.fx?'on':'off');}catch{}
+        draw();
+      });
+      fx.dataset.testid='arena-effects';fx.disabled=!!reduced;
+      fx.setAttribute('aria-pressed',String(m.fx&&!reduced));
+      fx.title=reduced?'系统已开启减少动态效果':'仅切换本机棋步动效';
+      bar.append(fx);
+    }
     if(!past&&!p.over)bar.append(btn('认输','',()=>{
       pop('concede','确认本局认输？');
       body.append(btn('确认认输','solid wide',()=>{
@@ -370,7 +411,7 @@ function show(s){
   document.title=game.title+' · 江月';
   el('game-name').textContent=game.title;
   el('room-code').textContent=s.code;
-  el('match').textContent=(solo?'人机 · ':'')+(s.match?'第 '+s.match+' 局':'房间');
+  el('match').textContent=(solo?'人机 · ':s.game==='taikyoku'&&s.arena?'双机擂台 · ':'')+(s.match?'第 '+s.match+' 局':'房间');
   el('who').textContent=s.game==='campaign'?(s.host===s.me?'主持人':'玩家'):(s.me+' 号 · '+s.players.find(p=>p.id===s.me).name);
   el('rematch').hidden=s.stage!=='over'||s.host!==s.me;
   el('rematch').disabled=!!s.options?.arena&&s.arena.ready.length!==2;
@@ -409,7 +450,8 @@ function room(s){
   const content=node('div','room-content'), heading=node('h1','',key.title);
   const code=btn(s.code+'   ⧉','copy-code',copyRoom); code.setAttribute('aria-label','复制房间码 '+s.code);
   const line=node('div','room-line');line.append(heading,code);
-  content.append(line,node('p','muted',s.game==='taikyoku'?'双人联机 · 双方入座后由房主开局':Object.entries(key.options||{}).filter(([id])=>!s.arena?id!=='clock':id!=='practice').map(([id,rule])=>rule.choices.find(([v])=>v===s.options[id])?.[1]).filter(Boolean).join(' · ')||key.description));
+  const duel=s.game==='taikyoku'&&s.arena;
+  content.append(line,node('p','muted',duel?'双机擂台 · 每手 '+s.options.clock+' 秒 · 各自在自己的电脑上绑定 AI':s.game==='taikyoku'?'双人联机 · 双方入座后由房主开局':Object.entries(key.options||{}).filter(([id])=>!s.arena?id!=='clock':id!=='practice').map(([id,rule])=>rule.choices.find(([v])=>v===s.options[id])?.[1]).filter(Boolean).join(' · ')||key.description));
   const seats=node('ol','seats');
   for(let i=1;i<=s.size;i++){
     const p=s.players.find(p=>p.id===i);
@@ -427,7 +469,11 @@ function room(s){
   if(s.options?.arena){
     start.disabled||=s.arena.ready.length!==2;
     const bar=node('div','ai-wait');
-    bar.append(node('b','','双机策略赛 · '+s.arena.ready.length+'/2 就绪'),pairButton(s));
+    if(duel){
+      content.insertBefore(duelLinks(),actions);
+      if(s.me===s.host&&!missing)start.textContent=start.disabled?'等待双方绑定':'开始对战';
+    }
+    bar.append(node('b','',(duel?'双机擂台':'双机策略赛')+' · '+s.arena.ready.length+'/2 就绪'),pairButton(s));
     content.insertBefore(bar,actions);
   }
   box.append(visual,content);mount.replaceChildren(box);
@@ -449,18 +495,18 @@ function leave(){
   const message=state.options?.solo?'离开将结束这局人机对战。':state.options?.arena?'离开后将关闭双方的对局。':state.game==='campaign'?(state.host===state.me?'主持人离开后本团将关闭。请先在剧本面板存档并记下恢复码。':'离团后会保留角色位置，但你将无法凭房号取回这个角色。'):state.game==='taikyoku'||games[state.game]?.bot===false?'离开后本局停止，对方可留在房间重新邀请玩家。':'本局未结束，离开后由陪练接替你的座位。';
   body.append(node('p','sheet-copy',message),btn('确认离开','solid wide',()=>{if(write({type:'leave'}))sheet.close();}));
 }
-function openForm(key='',code='',solo=false){
+function openForm(key='',code='',solo=false,duel=false){
   const creating=!!key;
   if(key==='freekill'){location.assign('/freekill');return;}
   const g=games[key];
-  pop(creating?'create':'join',creating?g.title+(key==='taikyoku'?(solo?' · 人机对战':' · 双人联机'):''):'加入房间');
+  pop(creating?'create':'join',creating?g.title+(key==='taikyoku'?(duel?' · 双机擂台':solo?' · 人机对战':' · 双人联机'):''):'加入房间');
   const form=node('form','create');
   const field=(name,control)=>{
     const label=node('label','field');label.append(node('span','',name),control);form.append(label);
   };
   const name=node('input');
   name.autocomplete='off';name.required=true;name.placeholder='取一个称呼';name.maxLength=12;name.value=use(player)||'行舟';
-  name.dataset.testid='name';field('你的称呼',name);
+  name.dataset.testid='name';field(duel?'你的 AI 名称':creating?'你的称呼':'你的称呼或 AI 名称',name);
   let seatN,invite,listed;
   const fields=[];
   function pick(title,values,def,testid){
@@ -471,11 +517,12 @@ function openForm(key='',code='',solo=false){
   if(creating){
     const [lo,hi]=g.seats;
     const note=node('p','sheet-copy',solo?'单人开局，无需等人。电脑与玩家使用相同规则。':key==='taikyoku'?'创建房间后，把房间码发给一位朋友。':g.description);form.prepend(note);
+    if(duel)note.textContent='各自运行自己的 AI，无需上传源码。建房后把房间码发给对方，两边绑定就能开赛。';
     seatN=pick(key==='campaign'?'席位上限':'对局人数', Array.from({length:hi-lo+1},(_,i)=>[i+lo,(i+lo)+' 人']),(+party.value>=lo&&+party.value<=hi)?+party.value:(g.suggested??lo),'size');
     if(lo===hi)seatN.disabled=true;
     if(key==='taikyoku')seatN.parentNode.hidden=true;
     for (const [id,rule] of Object.entries(g.options||{})) {
-      if(key==='taikyoku'&&(!solo||id==='solo'))continue;
+      if(key==='taikyoku'&&!(duel?id==='clock':solo&&['level','side'].includes(id)))continue;
       const choices=rule.choices.map(([v,label])=>[optionValue(v),label]);
       const field=pick(rule.label,choices,optionValue(rule.default),rule.control);
       fields.push({id,field,choices:rule.choices});
@@ -483,6 +530,10 @@ function openForm(key='',code='',solo=false){
     const flag=node('label','flag');listed=node('input');listed.type='checkbox';listed.dataset.testid='listed';
     flag.append(listed,'在会馆公开房间列表展示');form.append(flag);
     const hint=node('p','muted',key==='campaign'?'房主担任主持人，成员可以中途加入。':key==='taikyoku'||g.bot===false?'仅限真人对弈，双方入座后由房主开局。':'开局时空位会由陪练补齐，邀请朋友请先等他们入座。');
+    if(duel){
+      hint.textContent='1 号先手，2 号后手。实时观战，超时暂停，终局可下载棋谱与比分。';
+      form.append(duelLinks());
+    }
     form.append(hint);
     if(solo){
       flag.hidden=true;
@@ -529,6 +580,7 @@ function openForm(key='',code='',solo=false){
     use(player,name.value.trim());
     const options=Object.fromEntries(fields.map(({id,field,choices})=>[id,choices[field.selectedIndex][0]]));
     if(solo)options.solo=true;
+    if(duel)options.arena=true;
     if(creating)write({type:'create',name:name.value.trim(),game:key,size:+seatN.value,options,listed:listed.checked});
     else if(/^\d{6}$/.test(invite.value)){
       use('jy.fk.join',invite.value);location.assign('/freekill#join');
@@ -545,7 +597,7 @@ function renderRooms(){
   if(!rooms.length)area.append(node('p','empty','暂无公开房间。开桌时可选择在大厅展示。'));
   for(const r of rooms){
     const row=node('div','listed');
-    row.append(node('strong','',games[r.game]?.title+(r.arena?' · 策略赛':'')),node('span','',r.code),node('span','muted',r.count+' / '+r.size+' 人'),btn('加入','outline',()=>openForm('',r.code)));
+    row.append(node('strong','',games[r.game]?.title+(r.arena?r.game==='taikyoku'?' · 双机擂台':' · 策略赛':'')),node('span','',r.code),node('span','muted',r.count+' / '+r.size+' 人'),btn('加入','outline',()=>openForm('',r.code)));
     area.append(row);
   }
 }
@@ -570,6 +622,9 @@ function renderShelf(){
         mode.dataset.game=id;mode.disabled=!gamesOnline.includes(id);
         actions.append(mode);
       }
+      const duel=btn('双机擂台 · AI 对 AI','ty-arena',()=>openForm(id,'',false,true));
+      duel.dataset.testid='open-taikyoku-arena';duel.dataset.game=id;duel.disabled=!gamesOnline.includes(id);
+      actions.append(duel);
       card.append(art,title,actions);el('shelf').append(card);continue;
     }
     const b=id==='freekill'?node('a','game-card'):btn('','game-card',()=>openForm(id));

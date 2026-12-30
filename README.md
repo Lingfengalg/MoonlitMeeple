@@ -1,10 +1,12 @@
 # MoonlitMeeple · 江月桌游会馆
 
-**friends.3-rc.2 · 大局将棋人机与联机版**　[双机 AI 赛 · 规则、接口与提示词](docs/strategy-arena.md) · [跑团、百分骰与 AI 主持助理](docs/campaign.md) · [交互与素材记录](docs/experience-review.md) · [版本说明](CHANGELOG.md)
+**friends.3-rc.3 · 大局将棋双机擂台**　[大局将棋 AI 接口与自测](docs/taikyoku-arena.md) · [象棋、将棋策略赛](docs/strategy-arena.md) · [跑团、百分骰与 AI 主持助理](docs/campaign.md) · [交互与素材记录](docs/experience-review.md) · [版本说明](CHANGELOG.md)
 
 在一台电脑上开桌，用浏览器打牌、下棋，或主持一场有迷雾地图的冒险。本版有 **21 个入口**，包括 15 款 BGG 榜内传统桌游、尼姆、[大局将棋](docs/taikyoku.md)、两款原创桌游、一个跑团工作台和新月杀。
 
 **一个人下大局将棋：** 大厅 → 对弈 → 大局将棋 → 人机对战，选棋力和先后手即可开局。约朋友请选旁边的「双人联机」，不会自动补电脑。
+
+**两台电脑各跑自己的 AI：** 选「双机擂台 · AI 对 AI」，一方建房，另一方凭房间码加入。两边各自绑定本机策略后，由房主开赛。只需要让策略读入 JSON 并返回一个合法走法的编号。[接入教程和示例](docs/taikyoku-arena.md)
 
 **[邀请制会馆与房间聊天](docs/invited-hosting.md) · [按需加载与缓存](docs/media-cache.md) · [私有实例试运行](docs/private-trial.md)**
 

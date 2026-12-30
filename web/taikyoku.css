@@ -168,6 +168,12 @@
 .taikyoku .index, .taikyoku .token { color: #a3bfb8; font: 12px/1.25 ui-monospace, Consolas, monospace; }
 .taikyoku .notation { font-weight: 500; }
 .taikyoku .actions { display: flex; gap: 7px; min-width: 0; }
+#mount .taikyoku .actions.ai-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#mount .taikyoku .actions.ai-bar button{min-width:0;white-space:normal;font-size:13px;padding:3px}
+#mount .taikyoku .actions.ai-bar .ty-save{background:#edcb8e;color:#172f29;font-weight:700}
+#mount .taikyoku .summary.ai-panel{border-radius:4px;font-variant-numeric:tabular-nums}
+.taikyoku .ai-panel strong{overflow-wrap:anywhere}
+.taikyoku .ai-panel span{color:#f2dfbf}
 .taikyoku .control, .taikyoku .primary, .taikyoku .text-button, .taikyoku .option {
   min-height: 40px;
   line-height: 1.3;

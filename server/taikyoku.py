@@ -429,8 +429,11 @@ class Taikyoku:
             type(p) is dict and type(p.get("id")) is int and p["id"] == i
             for i, p in enumerate(players, 1)), "大局将棋需要两个座位")
         _require(type(host) is int and host in (1, 2) and type(options) is dict
-                 and not set(options) - {"solo", "level", "side"}
+                 and not set(options) - {"solo", "level", "side", "arena", "clock"}
                  and type(options.get("solo", False)) is bool
+                 and type(options.get("arena", False)) is bool
+                 and not (options.get("solo") and options.get("arena"))
+                 and type(options.get("clock", 15)) is int and options.get("clock", 15) in (5, 15)
                  and type(options.get("side", 1)) is int and options.get("side", 1) in (1, 2)
                  and options.get("level", "normal") in ("easy", "normal", "hard"), "对弈设置无效")
         self.level = options.get("level", "normal")

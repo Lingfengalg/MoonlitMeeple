@@ -144,4 +144,6 @@ def validate_options(key, options):
         require(any(same_value(val,v) for v in values),"请选择有效的游戏设置")
         out[name] = val
     require(not set(options)-set(out),"当前游戏没有此设置")
+    if key == "taikyoku":
+        require(not (out["solo"] and out["arena"]), "人机对战与双机擂台不能同时开启")
     return out

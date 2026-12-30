@@ -55,7 +55,7 @@ function button(id, cls, text, onClick) {
 export function render(root, state, send) {
   const p = state.position;
   const me = state.me;
-  const own = !p.over && p.turn === me;
+  const own = !state.arena && !p.over && p.turn === me;
   const board = p.board;
   const id=[state.code,state.match,me].join('/');
   let prior=root.tyView?.id===id?root.tyView:null;
@@ -332,7 +332,8 @@ export function render(root, state, send) {
     const head = el('div', 'seat-name');
     head.append(el('span', 'camp', (pid === 1 ? '▲ ' : '△ ') + SIDE[pid]),
       el('b', 'nickname', nameOf(pid)),
-      el('span', 'badge', !person || !person.online ? '重连中' : mine ? '我' : '对手'));
+      el('span', 'badge', !person || !person.online ? '重连中' : state.arena ?
+        (state.arena.ready.includes(pid) ? 'AI 在线' : '待绑定') : mine ? '我' : '对手'));
     const counts = p.counts && p.counts[pid - 1];
     const info = el('div', 'count', counts ? '棋子 ' + counts.pieces + ' · 王族 ' + counts.royals : '');
     box.append(head, info);
@@ -359,7 +360,7 @@ export function render(root, state, send) {
   const main = el('div', 'main');
   const toolbar=el('div','mapbar');
   const levels=[0,24,34,44];
-  let level=prior?.level??(window.matchMedia?.('(pointer:coarse)').matches?2:1);
+  let level=prior?.level??(state.arena?0:window.matchMedia?.('(pointer:coarse)').matches?2:1);
   const view=root.tyView={id,point,ply:p.ply,last:p.last,board,cells,scroll,grid,level,
     marks:new Set(lastMove?[lastMove.to,lastMove.from,lastMove.mid]:[]),selected,inspect};
   const zooms=levels.map((px,i)=>{
@@ -446,6 +447,8 @@ export function render(root, state, send) {
       detail.textContent = p.message;
     } else if(inspect){
       picked();
+    } else if(state.arena){
+      detail.textContent=p.history.at(-1)||'双机就绪 · 等待首手';
     } else if (selected >= 0) {
       const info = pieceInfo(board[selected]);
       const count = possible ? possible.size : 0;

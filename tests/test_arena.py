@@ -5,7 +5,7 @@ from server.tables import Tables
 
 class TestArena(unittest.IsolatedAsyncioTestCase):
     async def test_two_seats(self):
-        for game, move_key in [('xiangqi','ucci'), ('shogi','usi')]:
+        for game, move_key in [('xiangqi','ucci'), ('shogi','usi'), ('taikyoku','m')]:
             sent = {}
             async def write(ws,msg):
                 sent[ws] = msg
@@ -49,7 +49,25 @@ class TestArena(unittest.IsolatedAsyncioTestCase):
             await send(z,'arena_ready',ready=True)
             await send(z,'arena_resign',revision=t.revision)
             self.assertEqual(t.engine.winner,1)
+            if game=='taikyoku':
+                self.assertEqual(t.arena.view()['score'], [0,1,0])
+                self.assertEqual(t.arena.view()['record'], [t.engine.last])
             await send(u,'rematch',revision=t.revision)
+            if game=='taikyoku':
+                self.assertNotIn('record',t.arena.view())
+                line=['oana','bpcp','naoa','cpbp']*2
+                for token in line:
+                    w = (u,z)[t.engine.turn-1]
+                    legal = sent[w]['state']['position']['legal']
+                    await send(w,'arena_move',revision=t.revision,index=legal.index(token))
+                await send(z,'arena_ready',ready=False)
+                await send(z,'arena_ready',ready=True)
+                self.assertEqual(t.arena.view()['score'], [1,1,0])
+                self.assertEqual(t.arena.view()['record'], line)
+                self.assertEqual(t.engine.reason, 'repetition')
+                await send(z,'leave')
+                self.assertFalse(hub.rooms or hub.keys)
+                continue
             for _ in range(220):
                 if t.engine.over:
                     break
@@ -59,6 +77,14 @@ class TestArena(unittest.IsolatedAsyncioTestCase):
                 await send(w,'arena_move',revision=t.revision,index=legal.index(move))
             self.assertTrue(t.engine.over)
             await send(z,'leave')
+            self.assertFalse(hub.rooms or hub.keys)
+
+    async def test_no_solo_arena(self):
+        hub = Tables(None, None, str, 42, 1)
+        for extra in (dict(solo=True), dict(clock=True), dict(clock=7)):
+            with self.assertRaises(ValueError):
+                await hub.dispatch('a',dict(type='create', game='taikyoku',size=2,
+                                            name='甲',options=dict(arena=True,**extra)))
             self.assertFalse(hub.rooms or hub.keys)
 
     async def test_host_handoff(self):

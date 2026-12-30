@@ -2,7 +2,7 @@
 """Two browser seats. Strategies and local pairing stay off this server."""
 import asyncio
 
-WIRE = {"xiangqi": "ucci", "shogi": "usi"}
+WIRE = {"xiangqi": "ucci", "shogi": "usi", "taikyoku": "m"}
 LIMIT = 15
 
 
@@ -17,15 +17,34 @@ class Arena:
         self.limit = limit
         self.ready = set()  # Member objects, never reusable seat numbers
         self.deadline = self.timed_out = 0
+        self.score = [0, 0, 0]  # draws, seat 1, seat 2
+        self.round = 0
+        self.moves = []
+        self.scored = False
 
     def sync(self, table):
         self.ready.intersection_update(p for p in table.people() if p.ws)
         if not table.engine or table.engine.over:
             self.timed_out = 0
+        if table.game == "taikyoku" and table.engine:
+            game = table.engine
+            if self.round != table.match:
+                self.round, self.moves, self.scored = table.match, [], False
+            # Bind, resume and resign also call sync, without advancing the ply.
+            if game.ply == len(self.moves) + 1 and game.ply <= 8192:
+                self.moves.append(game.last)
+            if game.over and not self.scored:
+                self.score[game.winner] += 1
+                self.scored = True
 
     def view(self):
-        return dict(ready=sorted(p.id for p in self.ready), limitMs=self.limit*1000,
+        info = dict(ready=sorted(p.id for p in self.ready), limitMs=self.limit*1000,
                     timedOut=self.timed_out)
+        if self.round:
+            info["score"] = self.score.copy()
+            if self.scored:
+                info["record"] = self.moves.copy()
+        return info
 
     def require_pair(self, table):
         check(table.game in WIRE and table.size == len(self.ready) == 2 and
@@ -42,7 +61,8 @@ class Arena:
 
     async def expire(self, table, rev):
         async with table.lock:
-            if not table.closed and rev == table.revision:
+            if (not table.closed and rev == table.revision and table.engine
+                    and not table.engine.over and len(self.ready) == 2):
                 await self.pause(table)
 
     async def pause(self, table):
