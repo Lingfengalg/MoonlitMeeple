@@ -1,0 +1,174 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Public results sit on the table, never in a blocking dialog. */
+.game .evidence{width:min(100%,66vw);padding:5px 3.4%;gap:clamp(8px,2.2vw,38px);
+  border:0;background:linear-gradient(90deg,transparent,#25130cdb 16%,#29180df2 50%,#25130cdb 84%,transparent)}
+.game .evidence-faces{gap:8px}
+.game .evidence .evidence-rule{color:#f5dfc3}
+.game .evidence .evidence-label{font-family:var(--ink-font);font-size:1.12em;color:#bcf598}
+.game .evidence.harmful .evidence-label{color:#ffb79e}
+.game .judged-value{font-weight:700;color:#fff8e3}
+.game .red-suit{color:#ffb1a4}
+.game .evidence-face .face-tag{background:#3e1f12df;color:#fce7b4}
+.game .evidence-skill{color:#ffc775}
+.game .evidence-face:has(.face-tag) .paper .card-title{bottom:22%;width:96%;left:2%}
+.game .evidence .move-arrow{color:#f5d090}
+.game .gear-summary{background:#462819;border-color:#d49b58}
+#app:is([data-stage=game],[data-stage=over]) .sheet.framed{
+ background:linear-gradient(125deg,#46281aed,#271812fa 55%,#281814fb);border:1px solid #af8859;border-radius:4px;color:#ffedcc
+}
+#app:is([data-stage=game],[data-stage=over]) .sheet.framed::before{display:none}
+#app:is([data-stage=game],[data-stage=over]) .sheet .sheet-head{background:#21130fac;border-color:#795235}
+.sheet:is([data-pane=player-info],[data-pane=choice-info]) .detail-main p{color:#f4e2cb;line-height:1.78}
+.sheet .player-detail>.detail:not(:first-child) h3,.sheet .general-detail>.detail:not(:first-child) h3{
+ display:inline-block;padding:4px 12px;min-width:4em;text-align:center;
+ background:#58371b var(--pack-desk-skill-name,none) center/100% 100% no-repeat;font:700 16px/1.1 var(--ink-font);color:#fff0bb
+}
+.game .picker .chapter h2,.game .picker .chapter p,.game .picker .chapter .muted{color:#fff4d5;text-shadow:0 1px 4px #291205}
+.game .picker .pick-preview{background:linear-gradient(120deg,#311d16eb,#1e110ee8);border:1px solid #987048}
+.game .picker .pick-preview .detail p{color:#ffedcf}
+.game .picker .general-choice .hand-face,.game .picker .general-choice .portrait{border-radius:3px}
+.game .journal{border-color:#956e3f;background:linear-gradient(#311e17e8,#1b100ee8)}
+.game .journal .journal-heading,.game .journal .transcript li{color:#f8e5c5}
+.game .journal .journal-heading{background:#342115d9;border-color:#94704570}
+@media(min-width:740px) and (min-height:501px){
+ .sheet[data-pane=player-info]:has(.player-detail>.detail:first-child .pack-portrait),
+ .sheet[data-pane=choice-info]:has(.general-detail>.detail:first-child .pack-portrait){width:min(755px,94vw)}
+ .sheet:is([data-pane=player-info],[data-pane=choice-info]) .sheet-body:has(:is(.general-detail,.player-detail)>.detail:first-child .pack-portrait){
+   position:relative;min-height:min(326px,58vh);padding-left:min(261px,33vw)
+ }
+ .sheet:is([data-pane=player-info],[data-pane=choice-info]) :is(.general-detail,.player-detail)>.detail:first-child .detail-art:has(.pack-portrait){
+   position:absolute;inset:22px auto auto 20px;width:min(213px,29vw);height:min(289px,49vh);border:1px solid #bd935c
+ }
+ .sheet :is(.player-detail,.general-detail)>.detail:first-child .detail-art :is(.pack-magnify,.pack-portrait){display:block;height:100%;width:100%;object-fit:cover;object-position:center 22%;padding:0}
+ .sheet :is(.player-detail,.general-detail)>.detail:first-child h3{font:700 27px/1.2 var(--ink-font);color:#ffe6b4}
+}
+/* Short narrow viewports keep the action row reachable without page zoom. */
+@media(max-width:939px),(max-height:619px){
+ .game .operation .actions{gap:5px}
+ .game .operation .actions .btn{letter-spacing:0;line-height:1.1}
+ .game .operation .actions .btn.delegate{padding-inline:5px;font-size:12px;min-width:0}
+ .game .operation .actions .btn-label{white-space:normal;line-height:1.22;overflow-wrap:anywhere}
+ .game .operation.active .prompt{gap:5px}
+ .game .evidence{width:100%;padding-inline:5px;gap:8px}
+ .game .actor .acting{padding-inline:4px}
+ .game .seats .actor.chosen:not(.current) .portrait>.selected-pin{
+    top:2px;left:50%;right:auto;transform:translateX(-50%);width:17px;height:17px;z-index:3;
+    font-size:13px;pointer-events:none;box-shadow:0 0 0 1px #25100c
+ }
+ .game .seats .actor.chosen .selected-pin .icon{width:14px;height:14px}
+ .game .seats .actor.chosen .portrait{outline:2px solid #ffe6a0;outline-offset:-2px}
+ .game .turn-label{font-size:12px}
+ .game .hand-top .gear-summary{font-size:11px}
+ .game .gear-row .worn{border-radius:2px}
+ .game .table-cards .play-order{font-size:10px}
+ .game .table-cards .play-source{font-size:11px}
+ .game .played.latest .paper{box-shadow:0 0 0 1px #ffdc99}
+ .game .evidence-text{font-size:12px;line-height:1.19;gap:2px}
+ .game .evidence-faces{gap:3px}
+ .game .actor .seat-label{background:#261508a3;padding-inline:2px}
+}
+@media(max-width:740px) and (min-height:510px){
+ .game .operation.active{padding-block:6px}
+ .game .operation.active .actions .btn{min-height:44px}
+ .game .operation .actions .btn.delegate{flex:0 1 auto}
+ .game .operation .actions .btn.primary,.game .operation .actions .btn.outline{padding-inline:8px;font-family:var(--body)}
+ .game .evidence .evidence-rule{font-size:11px}
+ .game .evidence .evidence-face{width:clamp(38px,11vw,56px)}
+ .game .seats .actor-name{border:none;background:#321d12e8}
+ .game .actor .identity{color:#ffefd3}
+ .game .seats .actor .regalia .crest-mist{background:linear-gradient(transparent 40%,#21120947 57%,#211209e0 91% 100%)}
+ .game .actor .actor-main strong{font-family:var(--ink-font)}
+ .game .rack .skills{border-left-color:#996e393f}
+ .game .hand-top .caption{color:#f1cf9c}
+ .game .rack{border-inline:none}
+ .game .actor.self{background:#291911}
+ .game .operation.idle .prompt{font-size:13px}
+ .game .evidence:has(.evidence-skill) .evidence-text{display:grid;grid-template-columns:repeat(2,auto);gap:4px}
+ .game .evidence:has(.evidence-skill) .evidence-rule,.game .evidence:has(.evidence-skill) .evidence-label{grid-column:1/-1}
+}
+@media(min-width:560px) and (max-height:509px){
+ .game .operation.active{padding-block:2px}
+ .game .operation.active .actions .btn{min-height:clamp(36px,11.4vh,44px)}
+ .game .hand{--pick-y:-6px}
+ .game .hand .card-wrap:not(.equipped) .mini{inset:0 0 auto auto;min-width:24px;min-height:24px}
+ .game .evidence-text{font-size:11px;line-height:1.15}
+ .game .evidence .evidence-face{width:clamp(33px,10.6vh,49px)}
+ .game .evidence .evidence-rule{grid-column:1/-1}
+ .game .evidence .evidence-faces{gap:2px}
+ .game .operation .actions .btn:not(.delegate){font-family:var(--body)}
+ .game .rack{grid-template-columns:minmax(0,1fr) 98px var(--seat-w);gap:5px}
+ .game .rack>.actor.self{grid-area:1/3}
+ .game .rack>.hand-zone{grid-area:1/1}
+ .game .rack>.skills{grid-area:1/2}
+ .game .seats .actor-name{padding-inline:1px}
+ .game .table-cards .play-source{font-size:10px}
+}
+@media(hover:none){.game .seats .actor.eligible .portrait:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){
+ .game .actor .portrait,.game .hand .card-wrap,.game .actor .acting,.game .hand .card-wrap.chosen{animation:none;transition:none}
+}
+
+/* At this width a side action can otherwise cover the middle buttons. */
+@media(min-width:940px) and (max-width:1119px) and (min-height:620px){
+ .game:not(.picking) .operation .actions .btn.delegate{position:static;transform:none;min-width:62px}
+ .game .operation .actions{gap:5px}
+ .game .operation .actions .btn{padding-inline:10px;font-size:15px;min-width:82px}
+ .game .operation .actions .btn.delegate .icon{display:none}
+}
+@media(min-width:940px) and (min-height:620px){
+ .game .actor.outfitted .peer-gear{background:#311a10e6;color:#ffe9bc;border-color:#b68f54}
+ .game .evidence{max-height:100%;overflow-y:auto}
+ .game .seats .actor .portrait:has(.pack-role) .pack-role{max-width:24px}
+}
+.game .actor .portrait,.game .fan-button{touch-action:manipulation}
+.game .operation.active[data-step=aim] .prompt,.game .operation.active[data-step=ready] .prompt{--step:#d9f5ac}
+.game .operation.active[data-step=response] .prompt{--step:#f8cea6}
+@media(max-height:439px){
+ .game .evidence{max-height:100%;overflow-y:auto;align-items:safe center}
+ .game .evidence .evidence-face{width:34px}
+ .game .evidence-face .face-tag{font-size:10px}
+ .game .evidence:has(.evidence-skill) .evidence-faces{flex-shrink:1}
+}
+
+@media(min-width:940px) and (min-height:620px){
+ .game .rack .actor.self{height:max(119px,calc(var(--seat-h) - var(--skill-h) - 2px))}
+ .game .hand .card-wrap:has(>.extra-label) .paper .selected-pin{top:23px;bottom:auto}
+}
+@media(min-width:940px) and (min-height:620px) and (max-height:740px){
+ .game .hand .paper .selected-pin{inset:4px 4px auto auto}
+}
+@container portrait (max-height:113px){
+ .game .actor .identity .actor-main strong{inset:24px auto 2px 3px;letter-spacing:0;font-size:clamp(10px,calc((100cqh - 29px)/6),14px)}
+ .game .actor .card-count{left:29px;height:17px}
+ .game .actor .crest-kingdom .pack-crest{max-height:20px}
+ .game .actor .jade-bars i{height:clamp(4px,calc((100cqh - 58px)/6),9px)}
+}
+
+@media(min-width:940px) and (min-height:620px){
+ .game.picking .operation .actions .btn.delegate{position:static;transform:none}
+ .game.picking .operation .decision-track{inset:auto 0 0;height:3px}
+ .game.picking .operation .call-phase{display:none}
+}
+
+@media(min-width:560px) and (max-height:509px){
+ .game .battlefield:is([data-peers="1"],[data-peers="2"],[data-peers="3"]) .seats{height:100%;min-height:0;align-items:safe center}
+ .game .battlefield .seats .actor{max-height:100%}
+ .game .table-area:has(.inline-choices) .battlefield{min-height:0;overflow:auto;align-items:safe center}
+}
+@media(max-width:740px),(max-height:509px){
+ .game .table-area:has(.inline-choices) .battlefield:is([data-peers="4"],[data-peers="5"],[data-peers="6"],[data-peers="7"]){
+   min-height:0;grid-template-rows:auto minmax(54px,1fr);overflow:auto;overscroll-behavior:contain
+ }
+}
+@media(max-width:939px),(max-height:619px){
+ .game .seats .actor-name .under-seat{display:inline;flex:none;color:#f6cb89;font-size:11px}
+ .game .seats .actor .seat-label,.game .seats .actor .seat-suffix{display:none}
+}
+
+.game .actor.eligible:not(.chosen,.aimed) .portrait:not(:focus-visible){outline:none}
+@media(max-width:740px),(max-height:619px){
+ .game .hand .card-wrap>.extra-label{inset:41% auto auto 1px;padding:1px 3px;font-size:10px}
+}
+@media(max-width:740px) and (min-height:510px){
+ .game .rack .actor.self.chosen .portrait>.selected-pin{inset:19px auto auto 24px;width:18px;height:18px;z-index:3}
+}

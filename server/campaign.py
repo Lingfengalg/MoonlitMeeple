@@ -49,7 +49,7 @@ SCENES = (
          result="一道金光穿过夜潮。远处的桅灯一盏盏回应，渡船循着光驶回港湾。"),
 )
 RULES = dict(title="潮汐灯塔", stats=["身手", "学识", "意志"], dice="2d6",
-             difficulty=7, limit=5, free=False,
+             difficulty=7, limit=5, free=False, trial="off", dc=15,
              brief="在潮水淹没灯塔前找回火光，接引最后一班渡船。",
              notes="靠近目标后检定，掷骰加对应能力达到难度即成功。失败时潮位升一，检定者失去一点体力。")
 DICE = re.compile(r"([0-9]{0,2})d([0-9]{1,4})([+-][0-9]{1,4})?", re.ASCII | re.I)
@@ -105,7 +105,11 @@ def choices(value, check):
 
 def make_sheet(data):
     top = integer(data.get("maxHp"), 1, 99)
-    return dict(name=clean(data.get("name"), 16), role=clean(data.get("role"), 20),
+    a = data.get("abilities", [10]*6)
+    require(type(a) is list and len(a) == 6, "请填写六项属性")
+    return dict(abilities=[integer(v,1,30) for v in a],
+                percent=choices(data.get("percent",[50]*3), lambda v: integer(v,1,100)),
+                name=clean(data.get("name"), 16), role=clean(data.get("role"), 20),
                 hp=integer(data.get("hp"), 0, top), maxHp=top,
                 stats=choices(data.get("stats"), lambda val: integer(val, -5, 10)),
                 gear=clean(data.get("gear", ""), 160, True, True),
@@ -116,7 +120,10 @@ def make_sheet(data):
 def make_rules(data):
     names = choices(data.get("stats"), lambda s: clean(s, 8))
     require(len(set(names)) == 3, "三项能力需要不同的名称")
+    trial = data.get("trial","off")
+    require(trial in ("off","1d20","1d100"))
     return dict(title=clean(data.get("title"), 24), stats=names,
+                trial=trial, dc=integer(data.get("dc",15),1,99),
                 dice=dice_parts(data.get("dice"))[3],
                 difficulty=integer(data.get("difficulty"), -1000, 21010),
                 limit=integer(data.get("limit"), 1, 20), free=flag(data.get("free")),
@@ -196,6 +203,9 @@ def validate_state(data):
         require(type(names) is list and 1 <= len(names) <= 8)
         for name in names:
             clean(name, 16)
+        require(type(data["rules"]) is dict)
+        data["rules"].setdefault("trial","off")
+        data["rules"].setdefault("dc",15)
         rules = make_rules(data["rules"])
         require(rules == data["rules"])
         clean(data["notes"], 760, True, True)
@@ -208,6 +218,8 @@ def validate_state(data):
         require(type(sheets) is list and len(sheets) == len(names))
         for sheet in sheets:
             require(type(sheet) is dict)
+            sheet.setdefault("abilities",[10]*6)
+            sheet.setdefault("percent",[50]*3)
             x, y = point(sheet)
             require(cell(x, y) not in hidden and sheet == dict(make_sheet(sheet), x=x, y=y))
         if not rules["free"]:
@@ -253,7 +265,14 @@ def validate_state(data):
                 if kind == "check":
                     bonus = integer(roll["bonus"], -5, 10)
                     target = integer(roll["target"], -1000, 21010)
-                    require(roll["score"] == total + bonus and flag(roll["success"]) == (total + bonus >= target))
+                    mode = roll.get("trial")
+                    if "trial" in roll:
+                        require(mode in ("1d20","1d100") and roll["formula"] == mode)
+                        require(1 <= target <= (100 if mode=="1d100" else 99))
+                        require(mode != "1d100" or bonus == 0)
+                    score = total + bonus
+                    passed = score <= target if mode == "1d100" else score >= target
+                    require(type(roll["score"]) is int and roll["score"] == score and flag(roll["success"]) == passed)
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
         raise ValueError("存档内容无效，当前进度未改动") from None
 
@@ -304,7 +323,8 @@ class Campaign:
         if x is None:
             x, y = self.sheets[0]["x"], self.sheets[0]["y"]
         self.sheets.append(dict(name=name, role=ROLES[slot], hp=5, maxHp=5, x=x, y=y,
-                                stats=list(STATS[slot % 4]), gear="风灯、航海绳", notes="", private=""))
+                                abilities=[10]*6, percent=[50]*3,
+                                 stats=list(STATS[slot % 4]), gear="风灯、航海绳", notes="", private=""))
         self.names.append(name)
         self.ids.append(pid)
 
@@ -516,7 +536,7 @@ class Campaign:
         elif op == "sheet":
             owner = self._owner(slot, action)
             data = action.get("sheet")
-            valid = {"name", "role", "hp", "maxHp", "stats", "gear", "notes", "private"}
+            valid = {"name", "role", "hp", "maxHp", "stats", "gear", "notes", "private", "abilities", "percent"}
             require(type(data) is dict and data and data.keys() <= valid, "请检查角色卡内容")
             new = make_sheet({**self.sheets[owner], **data})
             self.sheets[owner].update(new)
@@ -538,10 +558,52 @@ class Campaign:
             x, y = point(action)
             require(cell(x, y) not in self.fog, "请主持人先揭开此格")
             self.sheets[owner].update(x=x, y=y)
+        elif op == "import_tokens":
+            require(slot == 0, "仅主持人可导入棋子")
+            rows = action.get("tokens")
+            require(set(action) == {"op", "tokens"} and type(rows) is list and
+                    1 <= len(rows) <= 32 - len(self.pieces), "导入后场景棋子总数应在 1 至 32 之间")
+            staged = []
+            for row in rows:
+                require(type(row) is list and len(row) == 4, "棋子数据无效")
+                label, x, y, visible = row
+                staged.append(dict(id=secrets.token_hex(8), kind="npc", label=clean(label, 16),
+                                   x=integer(x, 0, WIDTH - 1), y=integer(y, 0, HEIGHT - 1),
+                                   hidden=not flag(visible)))
+            self.pieces.extend(staged)
+            self._log("system", f"已追加 {len(staged)} 枚场景棋子。请在存档页保存进度。", audience=0)
         elif op == "paint":
             self._paint(action)
         elif op in ("piece", "remove"):
             self._piece(action)
+        elif op == "trial_group":
+            require(slot == 0, "仅主持人可导入")
+            rows = action.get("crew")
+            require(set(action) == {"op","v","crew"} and integer(action["v"],1,1))
+            require(type(rows) is list and len(rows) == len(self.names), "团员人数不符")
+            require(len({n.casefold() for n in self.names}) == len(rows), "重名时请逐人编辑")
+            updates = []
+            for name, s, row in zip(self.names,self.sheets,rows):
+                require(type(row) is list and len(row)==3 and row[0]==name, "请核对昵称和座次")
+                updates.append(make_sheet(dict(s,abilities=row[1],percent=row[2])))
+            for s, values in zip(self.sheets,updates):
+                s.update(values)
+            self._log("system", "主持人已导入全团检定数值。")
+        elif op == "trial":
+            require(set(action) <= {"op","id","stat","notation","private"})
+            owner = self._owner(slot, action)
+            sheet, dice = self.sheets[owner], self.rules["trial"]
+            require(dice != "off" and action.get("notation") == dice, "检定方式已变更")
+            audience = slot if flag(action.get("private", True)) else -1
+            under = dice == "1d100"
+            i = integer(action.get("stat"), 0, 2 if under else 5)
+            target = sheet["percent"][i] if under else self.rules["dc"]
+            bonus = 0 if under else (sheet["abilities"][i]-10)//2
+            label = self.rules["stats"][i] if under else ("力量","敏捷","体质","智力","感知","魅力")[i]
+            roll = self._roll(dice)
+            score = roll["total"] + bonus
+            roll.update(bonus=bonus, score=score, target=target, trial=dice, success=score <= target if under else score >= target)
+            self._log("check", label + (" · 百分检定" if under else " · 属性检定"), owner, audience, roll=roll)
         elif op == "check":
             self._check(slot, action)
         elif op == "resolve":

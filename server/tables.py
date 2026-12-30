@@ -10,6 +10,7 @@ import secrets
 import time
 import unicodedata
 
+from .arena import Arena, WIRE as ARENA_WIRE
 from .room_chat import RoomChat
 from .registry import GAMES, validate_options
 
@@ -67,6 +68,7 @@ class Table:
         self.size, self.options, self.listed = size, options, listed
         self.players = {}
         self.chat = RoomChat(code)
+        self.arena = Arena(options.get("clock",15)) if options.get('arena') is True else None
         self.host, self.revision, self.match = 1, 0, 0
         self.engine = self.timer = None
         self.closed = False
@@ -84,6 +86,7 @@ class Table:
     def view(self, seat):
         stage = ("over" if self.engine.over else "play") if self.engine else "waiting"
         return dict(game=self.game, code=self.code, listed=self.listed, size=self.size,
+                    **({"arena":self.arena.view()} if self.arena else {}),
                     options=self.options, host=self.host, me=seat.id, players=self.roster(),
                     stage=stage, revision=self.revision, match=self.match,
                     position=self.engine.view(seat.id) if self.engine else None)
@@ -103,16 +106,22 @@ class Table:
         await self.changed(public=True)
 
     def start(self):
-        people = sorted(self.people(), key=lambda p:(p.id != self.host, p.id))
+        if self.arena:
+            self.arena.require_pair(self)
+        # A replacement host may be in seat 2. Pin both local engines to their original seats.
+        people = sorted(self.people(), key=lambda p:p.id if self.arena else (p.id != self.host, p.id))
         need(people and all(p.ws is not None for p in people), "仍有成员离线，稍后再试")
         participants = list(people)
-        if self.game != "campaign":
+        if self.game != "campaign" and not self.spec.bot:
+            need(len(people)==self.size, "这款游戏需要所有玩家入座后才能开局，不补陪练")
+        elif self.game != "campaign":
             for i in range(len(people)+1, self.size+1):
                 participants.append(Member(i, "陪练 · "+str(i), self, None, "", True))
         roster = [dict(p.public(), id=i) for i,p in enumerate(participants,1)]
-        engine = self.spec.engine(roster,1,dict(self.options),seed=self.foyer.seed)
+        first_host = self.host if self.arena else 1
+        engine = self.spec.engine(roster,first_host,dict(self.options),seed=self.foyer.seed)
         self.engine, self.match = engine, self.match+1
-        self.players, self.host = {},1
+        self.players, self.host = {},first_host
         for i,p in enumerate(participants,1):
             p.id = i
             self.players[i] = p
@@ -126,6 +135,10 @@ class Table:
         self.cancel()
         if (self.closed or not self.engine or self.engine.over or self.game=="campaign" or
                 not any(p.ws for p in self.people())):
+            return
+        if self.arena:
+            return self.arena.arm(self)
+        if not self.spec.bot:
             return
         seat = self.players[self.engine.turn]
         if not seat.bot:
@@ -142,7 +155,12 @@ class Table:
             try:
                 engine = self.engine
                 if self.players[engine.turn].bot:
-                    engine.act(engine.turn, engine.bot_action())
+                    if self.game in ARENA_WIRE and self.options.get('practice'):
+                        moves = engine.view(engine.turn)['legal']
+                        action = {"op":"move", ARENA_WIRE[self.game]:secrets.choice(moves)}
+                    else:
+                        action = engine.bot_action()
+                    engine.act(engine.turn, action)
                     await self.changed()
             except Exception:
                 LOG.exception("Local bot stopped")
@@ -158,6 +176,8 @@ class Table:
                 await self.foyer.send(p.ws, "error", message="当前对局已安全停止，可在房间内重开")
 
     async def changed(self, public=False):
+        if self.arena:
+            self.arena.sync(self)
         self.revision += 1
         live = [(p.ws,self.view(p)) for p in self.people() if p.ws]
         await asyncio.gather(*(self.foyer.send(ws,"state",state=v) for ws,v in live))
@@ -180,6 +200,8 @@ class Table:
         await self.foyer.publish()
 
     async def leave(self, seat):
+        if self.arena and self.engine:
+            return await self.close("策略赛玩家离席，房间已关闭")
         ws = seat.ws
         self.foyer.release(seat)
         if ws:
@@ -191,6 +213,19 @@ class Table:
             self.host = next((p.id for p in self.people() if p.ws), self.people()[0].id)
         if not self.engine:
             self.players.pop(seat.id)
+        elif self.game != "campaign" and not self.spec.bot:
+            # Explicit leave (or expiration), never an ordinary reconnect.
+            # Preserve the remaining player's identity and host transfer.
+            playing = not self.engine.over
+            self.cancel()
+            self.engine = None
+            self.players.pop(seat.id, None)
+            await self.changed(public=True)
+            if playing:
+                for person in self.people():
+                    if person.ws:
+                        await self.foyer.send(person.ws, "error", message="对手已离开，本局停止，可再邀请一位玩家")
+            return
         elif self.game != "campaign":
             # The original seat cannot be claimed by a third party after leaving.
             seat.bot = True
@@ -201,7 +236,10 @@ class Table:
         async with self.lock:
             need(not self.closed and self.players.get(seat.id) is seat and seat.ws is ws, "座位不可用")
             kind = msg.get("type")
+            if self.arena and kind=="arena_ready":
+                return await self.arena.bind(self, seat, msg)
             if kind=="leave":
+                need(not self.arena or set(msg)=={"type"})
                 await self.leave(seat)
                 return
             need(type(msg.get("revision")) is int and msg["revision"]==self.revision, "局面已更新，请重新操作")
@@ -213,6 +251,8 @@ class Table:
                          (kind=="rematch" and self.engine and self.engine.over), "当前不能开局")
                     self.start()
                     await self.changed(public=True)
+                elif self.arena:
+                    await self.arena.act(self, seat, msg)
                 elif kind=="act":
                     need(set(msg)=={"type","revision","action"} and type(msg.get("action")) is dict)
                     need(self.engine and (not self.engine.over or self.game=="campaign"), "请先开局或等待重开")
@@ -242,7 +282,8 @@ class Tables:
         await self.writer(ws, self.packet(kind, **values))
 
     def directory(self):
-        return [dict(code=t.code,game=t.game,size=t.size,count=len(t.players))
+        return [dict(code=t.code,game=t.game,size=t.size,count=len(t.players),
+                     **({"arena":True} if t.arena else {}))
                 for t in self.rooms.values() if t.listed and t.open()]
 
     async def welcome(self, ws, note=""):
@@ -276,6 +317,7 @@ class Tables:
             seat = self.keys.get(key) if type(key) is str else None
             need(seat is not None and seat.account == getattr(ws, "account_subject", ""),
                  "房间已结束或重连窗口已过")
+            need(not seat.table.arena or set(msg)=={"type","token"})
             async with seat.table.lock:
                 need(seat.ws is None and self.keys.get(key) is seat, "这个座位已在另一页打开")
                 self.claim(ws,seat)

@@ -67,7 +67,7 @@ def size_report(name, count, seed, steps=1):
             total += size
         if initial > 16*1024 or (moves == 1 and peak > 32*1024):
             raise ValueError(f"{name} view budget exceeded")
-        if engine.over or name == "campaign" or moves >= steps:
+        if engine.over or name == "campaign" or not spec.bot or moves >= steps:
             break
         player = engine.turn
         if type(player) is not int or not 1 <= player <= count:
@@ -98,11 +98,17 @@ def main():
         cli.error("Select one game before passing --seats")
     if args.game=="campaign" and args.play:
         cli.error("Campaign requires a real GM. Run tests/fullrooms.mjs instead.")
+    if args.play and args.game!="all" and not GAMES[args.game].bot:
+        cli.error(args.game+" does not provide a trainer bot; play it with two human seats instead")
     if args.report and (args.game!="all" or not args.play):
         cli.error("Use --report with all --play")
     rows=[]
     for name in (sorted(GAMES) if args.game=="all" else [args.game]):
         spec = GAMES[name]
+        if args.play and not spec.bot:
+            # 不提供陪练的游戏无法由机器人试玩，在批量试玩中跳过
+            print(json.dumps({"game":name,"skipped":"no trainer bot"},ensure_ascii=False),flush=True)
+            continue
         count = spec.low if args.seats is None else args.seats
         result = size_report(name, count, args.seed, args.limit if args.play else 1)
         rows.append(result)

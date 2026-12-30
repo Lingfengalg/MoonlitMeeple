@@ -192,7 +192,10 @@ class Xiangqi:
         require(type(players) is list and len(players)==2 and all(
             type(p) is dict and type(p.get('id')) is int and p['id']==i
             for i,p in enumerate(players,1)), '中国象棋需要两个席位')
-        require(type(host) is int and host in (1,2) and options == {}, '本桌使用标准开局')
+        require(type(host) is int and host in (1,2) and (type(options) is dict and
+                set(options) <= {"arena","clock","practice"} and
+                type(options.get("arena",False)) is bool and type(options.get("practice",False)) is bool and
+                type(options.get("clock",15)) is int and options.get("clock",15) in (5,15)), '本桌使用标准开局')
         self.rng = random.Random(seed)
         self.board = initial()
         self.turn = 1

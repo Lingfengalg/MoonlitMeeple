@@ -15,6 +15,7 @@ from .xiangqi import Xiangqi
 from .spades import Spades
 from .backgammon import Backgammon
 from .shogi import Shogi
+from .taikyoku import Taikyoku
 from .euchre import Euchre
 from .boards import Chess, Go
 from .bridge import Bridge
@@ -36,6 +37,7 @@ ENGINES = {
     "bridge": Bridge, "poker": Poker, "wetland": Wetland, "harbor": Harbor,
     "backgammon": Backgammon,
     "shogi": Shogi,
+    "taikyoku": Taikyoku,
     "euchre": Euchre,
     "carrom": Carrom,
     "hearts": Hearts,
@@ -67,6 +69,7 @@ class Spec:
     high: int
     delay: float
     options: tuple
+    bot: bool = True  # 是否提供陪练（空位由 bot_action 补齐）；目录中可用 "bot": false 关闭
 
 
 def require(condition, message):
@@ -107,6 +110,8 @@ def parse(raw, engines=ENGINES):
             type(p) is str and 0<len(p)<=360 for p in game["help"]), slug+" 需要简明玩法")
         delay = game.get("delay",.56)
         require(type(delay) in (float,int) and .1<=delay<=5, slug+" 陪练间隔错误")
+        bot = game.get("bot", True)
+        require(type(bot) is bool, slug+" 陪练设置错误")
         rules = game.get("options",{})
         require(type(rules) is dict and len(rules)<=6, slug+" 选项数量错误")
         schema = []
@@ -124,7 +129,7 @@ def parse(raw, engines=ENGINES):
                 values.append(value)
             require(any(same_value(rule["default"],x) for x in values),slug+" 默认选项不匹配")
             schema.append((key,tuple(values),rule["default"]))
-        result[slug] = Spec(engines[slug],game["title"],lo,hi,delay,tuple(schema))
+        result[slug] = Spec(engines[slug],game["title"],lo,hi,delay,tuple(schema),bot)
     return MappingProxyType(result)
 
 

@@ -93,6 +93,22 @@ def catalog():
                 version=index["version"], labels=labels)
 
 
+# Exact user-supplied UI pieces. No package script, URL or directory wildcard.
+DESK_SKINS = {
+    "selfarea/choice-button": "take",
+    "selfarea/choice-button-gray": "take-muted",
+    "selfarea/choice-button-end": "pass",
+    "selfarea/choice-button-end-gray": "pass-muted",
+    "selfarea/self-equip-slot": "slot",
+    "selfarea/self-equip-item": "fitted",
+    "selfarea/dashboard-equip": "kit",
+    "photo/frame/self/bronze": "seat",
+    "photo/frame/others/bronze": "guest",
+    "system/topbg": "head",
+    "popup/skill-bg": "skill-name",
+}
+
+
 def classify(parts):
     """Return an exact public asset key, precedence and locale, or a rejection reason."""
     names = [normal(s) for s in parts]
@@ -126,6 +142,9 @@ def classify(parts):
     # button states cannot masquerade as per-skill artwork or as voice assets.
     if "lunarltk-qsgs-ui" in root and after[-1].endswith(".png"):
         rank = ("resource_pak" not in root, language_rank, False)
+        component = DESK_SKINS.get(directory + "/" + name)
+        if component:
+            return ("desk:" + component, rank, locale)
         if directory == "photo/kingdom/icon" and name in {
                 "god", "jin", "qun", "shu", "unknown", "wei", "west", "wild", "wu"}:
             return ("kingdom:" + name, rank, locale)

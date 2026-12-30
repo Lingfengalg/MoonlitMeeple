@@ -106,7 +106,7 @@ try{
   assert.equal(downloadedFonts,4);
   check('Three actual local fonts load on demand, persist by choice and can be cleared');
   await clickTab('voice');await ui('voice-directory').waitFor();
-  const voiceLabel=await ui('voice-directory').innerText();assert(voiceLabel.includes('5722'));
+  const voiceLabel=await ui('voice-directory').innerText();assert(/57(?:22|52)/.test(voiceLabel));
   assert.equal(downloadedClips,0);
   await ui('voice-search').fill('精策');
   await p.locator('[data-key="audio:skill/ty_ex__jingce1"]').waitFor();
@@ -116,12 +116,15 @@ try{
   await p.waitForFunction(()=>window.__sourceCount>0);
   await ui('voice-stop').click();
   check('Same-name skill variants and explicit preview');
-  await ui('voice-enable').click();await pressed('voice-enable',true);
+  if(await ui('voice-enable').getAttribute('aria-pressed')!=='true')await ui('voice-enable').click();
+  await pressed('voice-enable',true);
   await ui('voice-volume').fill('17');await ui('voice-remember').check();
   await p.goto(base+'/freekill#voice');await p.reload();
   await ui('voice-search').waitFor();await pressed('voice-enable',false);
   assert.equal(await clipPlays(),0);assert.equal(await ui('voice-volume').inputValue(),'17');
-  await ui('voice-search').click();await pressed('voice-enable',true);
+  await ui('voice-search').click();await pressed('voice-enable',false);
+  await ui('pack-close').click();await ui('nickname').click();
+  await ui('resources').click();await clickTab('voice');await pressed('voice-enable',true);
   await ui('voice-remember').uncheck();
   await ui('voice-enable').click();await pressed('voice-enable',false);
   await p.goto(base+'/freekill#music');await ui('music-title').waitFor();

@@ -19,6 +19,7 @@ node_modules/
 *.webm
 *.ogg
 *.mp3
+!/web/table-foley.mp3
 *.wav
 *.opus
 *.flac

@@ -24,6 +24,7 @@ const wait=(f,label)=>until(()=>{ensure();return f();},label,22000);
 async function open(phone,result){
   const ctx=await browser.newContext({isMobile:phone,hasTouch:phone,viewport:phone?
     {width:390,height:844}:{width:1366,height:768},locale:'zh-CN',acceptDownloads:false,serviceWorkers:'block'});
+  await ctx.addInitScript(()=>localStorage.setItem('jiangyue.voice.preferred.v1','off'));
   await ctx.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin!==base||req.method()!=='GET'||req.resourceType()==='media'||url.pathname==='/_local/desktop-track'){

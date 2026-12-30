@@ -281,7 +281,7 @@ async function play(pool,hero){
         await p.tap(p.ui('resources'));await p.tap(p.ui('pack-voice'));
         await p.ui('voice-directory').waitFor();
         assert.equal(p.voices.size,0,'No sound loads before explicit enable');
-        await p.tap(p.ui('voice-enable'));
+        if(await p.ui('voice-enable').getAttribute('aria-pressed')!=='true')await p.tap(p.ui('voice-enable'));
         await p.page.locator('[data-testid="voice-enable"][aria-pressed="true"]').waitFor();
         await p.tap(p.ui('pack-close'));
         await p.page.locator('#local-packs').waitFor({state:'detached'});

@@ -42,7 +42,7 @@
 | [千里江山图局部](web/rivers.jpg) | 北宋王希孟（1096–1119）原画。采用 Wikimedia Commons [文件页](https://commons.wikimedia.org/wiki/File:Wang_Ximeng_-_A_Thousand_Li_of_River1.jpg)所列公共领域二维作品复制品 [2011-01-08 版本](https://upload.wikimedia.org/wikipedia/commons/archive/b/b8/20110108002035%21Wang_Ximeng_-_A_Thousand_Li_of_River1.jpg)。原 JPEG 3093 × 630，302,992 字节，原文件无改动。页面以 CSS 裁切、着色并叠加原创船只。 |
 | [古董弹棋盘](web/crokinole.jpg) | Fgingras47 拍摄，2010 年，[Vintage Crokinole](https://commons.wikimedia.org/wiki/File:Vintage_Crokinole.jpg)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。原件 2,037,550 字节，未改动。只在加拿大弹棋的玩法页主动点击时载入。 |
 | `web/*-symbolic.svg` | 十六枚通用界面图标由 [GNOME Project](https://www.gnome.org/) 创作。来自 Adwaita 46.0，逐件对照新月杀 v0.5.27，文件完全相同。按 LGPL-3.0-only 使用，保留原 SVG、[许可](docs/adwaita-COPYING_LGPL.txt)、[作者表](docs/adwaita-AUTHORS.txt)和[逐件核对记录](docs/icons.md)。 |
-| `web/landscape.svg`、`moon.svg`、`warriors.svg`、`symbols.svg`、`art.js`、`atelier.js` | 本项目原创纹样、剪影、器物、棋子、船和牌桌。武将共用可组合造型，字体使用系统回退。页面和事件演出由原创 CSS、Canvas 和 Web Animations 生成。 |
+| `web/landscape.svg`、`cloud-seal.svg`、`moon.svg`、`warriors.svg`、`symbols.svg`、`art.js`、`atelier.js` | 本项目原创纹样、剪影、器物、棋子、船和牌桌。武将共用可组合造型，字体使用系统回退。页面和事件演出由原创 CSS、Canvas 和 Web Animations 生成。 |
 | `web/roster.js`、`mobile-roster.js` | 从固定的 GPL 规则文件生成武将、牌型、名称与说明。保留原包来源。 |
 | `web/free-resources.json` | 六组上游仓库目录的 7,744 条文件定位信息。清单不包含图像或声音字节。详见[素材核查](docs/materials.md)及[路径说明](docs/pack.md)。 |
 | `web/rankings.json` | 2026 年 12 月 29 日的少量榜单事实、项目自拟中文检索名与审查记录。来源见[榜单说明](docs/rankings.md)。游戏名称和商标归各自权利人。 |
@@ -50,4 +50,14 @@
 
 外部依赖和原件的固定摘要由 [完整性测试](tests/bundle.py) 逐项核对。两个 JPEG 文件 SHA-256 依次为 `de36bf6b21dae745a27d927eac9b1445b1c3338333ddfb0d28d7b07c49424c63` 和 `d1a0a613c97cc2019b55b168ca9a9edc9b24aafcc884d6d1ecd2a918d65901a0`。
 
-客户端默认静音。发行物不含商业原画、皮肤、配音、音效样本、音乐、官方商标或客户端私有资源。使用者自行提供授权素材，可选私有安装目录或浏览器独立导入。背景音乐仅在用户选择的浏览器内保存。公开仓库与源码归档均不携带这些文件。自有私有实例之间如需同步，操作者须确认具体使用权限并另行保护传输和存放。公开代码、脚本署名或路径不授予对应美术、字体、录音或音乐作品的再分发权。
+普通桌游与跑团附带 `web/table-foley.mp3`，为本项目用 Sound 生成并剪辑的非音乐短音效。18,240 字节，SHA-256 为 `928c2f8764a1c6cff25fdcbd5ab38857fee257e151cd5a53e040a50403430a8e`。仅允许这一份经过检查的音效文件进入发布包。启声需要玩家首次操作，背景音乐需另行选择。新月杀不请求这份音效，使用玩家导入的素材。客户端的牌桌按钮、框线和装备图层仅按授权本机目录映射，不进入发行包。
+
+发行物不含商业原画、皮肤、配音、第三方游戏音效样本、音乐、官方商标或客户端私有资源。使用者自行提供授权素材，可选私有安装目录或浏览器独立导入。背景音乐仅在用户选择的浏览器内保存。公开仓库与源码归档均不携带这些文件。自有私有实例之间如需同步，操作者须确认具体使用权限并另行保护传输和存放。公开代码、脚本署名或路径不授予对应美术、字体、录音或音乐作品的再分发权。
+
+## 可选互操作
+
+[Dungeon Revealer v1.17.1](https://github.com/dungeon-revealer/dungeon-revealer/tree/v1.17.1) 使用 [ISC 许可](https://github.com/dungeon-revealer/dungeon-revealer/blob/v1.17.1/LICENSE)。本项目仅依照其公开 HTTP 接口和网格字段独立实现数据导入，不附带其服务端、地图、图像或用户数据。外部 AI 模型和运算平台由用户直接配置并管理，不在源码包内。
+
+## 大局将棋
+
+此版保留由用户提供、贡献者标为 GPL-3.0-or-later 的双人扩展。贡献资料引用 jh85 的 MIT 项目与 El-Gabo-45 的 GPL-3.0-or-later 项目。保留 [原 MIT 许可与两组版权头](docs/taikyoku-notices.txt)、[GPLv3 全文](LICENSE)、[核对版本和改动](docs/taikyoku.md)。不含外部训练数据、棋谱、引擎二进制或权重文件。

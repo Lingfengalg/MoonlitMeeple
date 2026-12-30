@@ -62,7 +62,7 @@ def approved(parts, include_fonts=False):
         if isinstance(result, str):
             return
         if package == 'lunarltk-qsgs-ui' and not result[0].startswith((
-                'kingdom:', 'skillbtn:', 'skillmark:', 'anim:fire_damage/', 'anim:thunder_damage/')):
+                'kingdom:', 'skillbtn:', 'skillmark:', 'desk:', 'anim:fire_damage/', 'anim:thunder_damage/')):
             return
         return 'picture', result[0], art.LIMIT, Path(*parts)
     if ext in voice.MIMES and 'audio' in lower:

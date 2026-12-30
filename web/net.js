@@ -3,6 +3,7 @@
 import {roomChat} from './room-chat.js';
 import {bindAccount} from './account-session.js';
 import { mount } from './ui.js';
+import {armVoice} from './audio-bridge.js';
 import {ensureArt} from './pack.js';
 
 const storageKey = 'jiangyue.local.seat.v1';
@@ -47,6 +48,7 @@ function connect() {
     if (ws !== socket) return;
     const msg = JSON.parse(e.data);
     if (chat.receive(msg)) return;
+    if (msg.type==='discards'){ui.discards(msg);return;}
     if (msg.type === 'session') remember(msg.token);
     if (msg.type === 'error') {
       if (resuming) {
@@ -106,10 +108,7 @@ async function showLocalResources(){
 }
 window.addEventListener('hashchange',showLocalResources);
 showLocalResources();
-try{
-  if(localStorage.getItem('jiangyue.voice.preferred.v1')==='on')
-    import('./voice.js').then(v=>v.restoreVoice()).catch(()=>{});
-}catch{/* Storage can be disabled. Playback still requires an explicit click. */}
+armVoice();
 
 window.addEventListener('jiangyue-catalog', async event => {
   try {

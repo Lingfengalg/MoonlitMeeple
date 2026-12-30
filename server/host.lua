@@ -280,6 +280,35 @@ for _,p in ipairs(native.players) do
   end
 end
 InitScheduler({getRoom=function() return native end,isConsoleStart=function() return true end},{})
+-- A practice AI voluntarily ends its Play phase after one normal proposal.
+-- Leave the upstream bot's responses, rescues and mandatory choices intact.
+local reduced={}
+local function practiceBots()
+  if not opts.practice or not H.room.players then return end
+  for _,spec in ipairs(opts.players) do
+    if spec.ai then
+      local p=H.room:getPlayerById(spec.id)
+      local agent=p and p.ai
+      if agent and not reduced[agent] then
+        reduced[agent]=true
+        local normal,last=agent.makeReply,nil
+        agent.makeReply=function(self,...)
+          if self.command=="PlayCard" and H.room.current==p then
+            local current=H.room.logic:getCurrentEvent()
+            local phase=current and current:findParent(GameEvent.Phase,true)
+            local token=phase and phase.id or ("round:"..tostring(H.room:getBanner("RoundCount")))
+            if token==last then
+              H.practiceEnds=(H.practiceEnds or 0)+1
+              return "__cancel"
+            end
+            last=token
+          end
+          return normal(self,...)
+        end
+      end
+    end
+  end
+end
 function H.step(reason)
   H.delay=nil
   deadline=micros()+4000000
@@ -291,6 +320,7 @@ function H.step(reason)
   deadline=nil
   save_room()
   assert(H.room,"room startup failed")
+  if opts.practice and not H.over then practiceBots() end
   if H.over then H.pending={} end
 end
 function H.enter(id)

@@ -292,8 +292,182 @@ local kinds={
 local nature={normal_damage="普通",fire_damage="火",thunder_damage="雷",ice_damage="冰"}
 local fxTypes={control=true,defensive=true,drawcard=true,masochism=true,negative=true,
   offensive=true,special=true,support=true,switch=true}
+-- Keep only faces from #ShowPindianCard delivered to THIS viewer. Never
+-- inspect another controller's request, selection, subcards or result object.
+-- A single point fight may compare the same initiator with several players.
+local function pointNotice(view,id,e)
+  local ev=H.room.logic:getCurrentEvent()
+  if not ev or ev.event~=GameEvent.Pindian then return end
+  local from=seat(e.from)
+  if not from then return end
+  if not view.point or view.point.event~=ev.id or e.type=="#StartPindianReason" then
+    view.point={event=ev.id,faces={}}
+  end
+  local pair=view.point
+  if e.type=="#StartPindianReason" then
+    local reason=label(e.arg)
+    if reason==e.arg or #reason>72 then reason="" end
+    keep(view.log,shown(id,from).." 发起拼点"..(reason~="" and " · "..reason or ""),60)
+  elseif e.type=="#ShowPindianCard" then
+    local public=face(e.arg)
+    pair.faces[from]=public
+    if public then keep(view.log,shown(id,from).." 拼点亮出 "..cardText(public),60) end
+  else
+    local other=type(e.to)=="table" and seat(e.to[1])
+    if not other or other==from or (e.arg~="pindianwin" and e.arg~="pindiannotwin") then return end
+    -- A tie is a non-win. Never infer the winner by comparing printed ranks.
+    local result=e.arg=="pindianwin" and "赢" or "未赢"
+    keep(view.log,shown(id,from).." 与 "..shown(id,other).." 拼点，发起方"..result,60)
+    if pair.faces[from] and pair.faces[other] then
+      cue(view,{kind="pindian",actor=from,targets={other},title=result,
+        card=pair.faces[from],opponentCard=pair.faces[other]})
+    end
+    pair.faces[other]=nil
+  end
+end
+-- An Amazing Grace tray belongs to the recipient of FillAG, including
+-- private and nested skill trays. Never reconstruct it from a global tag.
+local function offersNotice(view,cmd,raw)
+  if cmd=="CloseAG" then view.offer=nil return end
+  if cmd=="FillAG" then
+    view.offer=nil
+    local ids=cbor.decode(raw)[1]
+    if type(ids)~="table" or #ids==0 or #ids>32 then return end
+    local rows,seen={},{}
+    for _,cid in ipairs(ids) do
+      if type(cid)~="number" or cid<=0 or cid%1~=0 or seen[cid] then return end
+      local public=face(cid)
+      if not public then return end
+      seen[cid]=true
+      table.insert(rows,{cid=cid,card=public})
+    end
+    view.offer=rows
+  elseif cmd=="TakeAG" and view.offer then
+    local d=cbor.decode(raw)
+    local actor=seat(d[1])
+    if not actor then return end
+    for _,row in ipairs(view.offer) do
+      if row.cid==d[2] and not row.takenBy then row.takenBy=actor return end
+    end
+  end
+end
+local function offered(view,req)
+  if not view.offer or H.over then return end
+  local rows,keys={},{}
+  if req and req.cmd=="AskForAG" then
+    for _,o in ipairs(req.options or {}) do
+      if o.card then keys[o.value]=o.key end
+    end
+  end
+  for _,row in ipairs(view.offer) do
+    local item={card=row.card,takenBy=row.takenBy}
+    if not row.takenBy then item.choiceKey=keys[row.cid] end
+    table.insert(rows,item)
+  end
+  return rows
+end
+-- The native wire contains physical IDs even for secret transfers. Use exactly
+-- the recipient's visibility test, as the upstream client does after a move.
+local zones={[Card.PlayerHand]="手牌",[Card.PlayerEquip]="装备区",[Card.PlayerJudge]="判定区"}
+local function moveNotice(view,id,m)
+  local from,to,by=seat(m.from),seat(m.to),seat(m.proposer)
+  local me=H.room:getPlayerById(id)
+  local ev=H.room.logic:getCurrentEvent()
+  if not me or not ev or ev.event~=GameEvent.MoveCards then return end
+  for _,info in ipairs(m.moveInfo or {}) do
+    local cid,src,dst=info.cardId,info.fromArea,m.toArea
+    local zone=zones[src]
+    if type(cid)=="number" and cid>0 and H.room:getCardArea(cid)==dst then
+      local entering=dst==Card.DiscardPile
+      if entering or src==Card.DiscardPile then
+        view.pile=view.pile or {}
+        view.pileVersion=(view.pileVersion or 0)+1
+        view.pile[cid]=nil
+      end
+      local kind
+      if zone and from and by and from~=by then
+        if m.skillName=="snatch_skill" and m.moveReason==fk.ReasonPrey and dst==Card.PlayerHand and by==to then kind="snatch" end
+        if m.skillName=="dismantlement_skill" and m.moveReason==fk.ReasonDiscard and entering then kind="dismantlement" end
+      end
+      if dst==Card.PlayerEquip and to then kind="wear"; by=to
+      elseif not kind and src==Card.PlayerEquip and from then kind="unequip"; by=from end
+      if entering or kind then
+        local ok,seen=pcall(me.cardVisible,me,cid,m)
+        local card=ok and seen and face(cid) or nil
+        if entering and card then view.pile[cid]=card end
+        if kind then
+          local verb=({snatch="顺走",dismantlement="拆掉",wear="装备",unequip="失去装备"})[kind]
+          local other=(kind=="snatch" or kind=="dismantlement") and from or nil
+          local text=shown(id,by).." "..verb.."了 "..(other and (shown(id,other).." 的"..zone.." ") or "")
+          keep(view.log,text..(card and cardText(card) or "一张暗牌"),60)
+          cue(view,{kind=kind,actor=by,targets=other and {other} or nil,title=zone,card=card})
+        end
+      end
+    end
+  end
+end
+
+-- Requested only while the discard viewer is open. Never serialize the draw
+-- pile or expose a card ID. The engine appends new discards at the end.
+function H.discards(id)
+  local view=stream(id)
+  local rows={}
+  for i,cid in ipairs(H.room.discard_pile) do
+    local known=view.pile and view.pile[cid]
+    rows[i]=known or false
+  end
+  return json.encode({revision=view.pileVersion or 0,cards=rows})
+end
+-- Public judge evidence is scoped to this recipient and this native event.
+-- "good" in JudgeData means a pattern matched. A delayed trick matching
+-- its harmful condition is not good news for its target.
+local delayed={
+  supply_shortage={"非梅花 ♣ 生效","跳过摸牌阶段","本牌不跳过摸牌"},
+  indulgence={"非红桃 ♥ 生效","跳过出牌阶段","本牌不跳过出牌"},
+  lightning={"黑桃 ♠ 2 至 9 生效","触发 3 点雷电伤害","未命中"},
+}
+local function recordJudge(view,e,row)
+  local ev=H.room.logic:getCurrentEvent()
+  local parent=ev and ev:findParent(GameEvent.Judge,true)
+  if not parent then return end
+  local target=seat(parent.data.who)
+  if not target then return end
+  local kind=row.kind
+  if kind=="judgeStart" and row.actor==target then
+    view.decision={event=parent.id,key=e.arg,info={actor=target,title=row.title or "判定",seq=view.seq+1}}
+    local rule=delayed[e.arg]
+    if rule then view.decision.info.rule=rule[1] end
+    return
+  end
+  if kind=="judgeDraw" and (not view.decision or view.decision.event~=parent.id) then
+    view.decision={event=parent.id,info={actor=target,title="判定",seq=view.seq+1}}
+  end
+  local item=view.decision
+  if not item or item.event~=parent.id or not row.card then return end
+  local info=item.info
+  if kind=="retrial" and row.targets and row.targets[1]==target then
+    info.changedBy=row.actor
+    info.skill=row.title or "改判"
+    info.previous=info.card
+  elseif (kind~="judgeDraw" and kind~="judge") or row.actor~=target then return end
+  if kind=="judgeDraw" then info.initial=row.card end
+  info.card=row.card
+  info.seq=view.seq+1
+  if kind=="judge" then info.final=true end
+end
+local function judgeView(view)
+  local item=view.decision
+  if not item or item.info.seq+8<view.seq then return end
+  if not item.info.final then
+    local ev=H.room.logic:getCurrentEvent()
+    local parent=ev and ev:findParent(GameEvent.Judge,true)
+    if not parent or parent.id~=item.event then return end
+  end
+  return item.info
+end
 local function notice(id,cmd,raw,count)
   local view=stream(id)
+  if cmd=="FillAG" or cmd=="TakeAG" or cmd=="CloseAG" then return offersNotice(view,cmd,raw) end
   if cmd=="LogEvent" then
     local d=cbor.decode(raw)
     -- Keep only a bounded hint until the next public skill log. The hidden
@@ -308,6 +482,7 @@ local function notice(id,cmd,raw,count)
   end
   if cmd=="MoveCards" then
     for _,m in ipairs(cbor.decode(raw)[1]) do
+      moveNotice(view,id,m)
       local actor=seat(m.to)
       if m.moveReason==fk.ReasonDraw and actor and m.toArea==Card.PlayerHand and #m.moveInfo>0 then
         local n=#m.moveInfo
@@ -339,9 +514,21 @@ local function notice(id,cmd,raw,count)
     if not event or event.event~=GameEvent.Judge or event.id~=pending.event then view.judge=nil return end
     if d.type=="Emotion" and d.is_card and d.player==pending.card and
        (d.emotion=="judgegood" or d.emotion=="judgebad") then
-      local good=d.emotion=="judgegood"
-      cue(view,{kind="verdict",actor=pending.actor,title=good and "有利" or "不利"})
-      keep(view.log,shown(id,pending.actor).." 的判定"..(good and "有利" or "不利"),60)
+      local matched=d.emotion=="judgegood"
+      local item=view.decision
+      local same=item and item.event==event.id
+      local rule=same and delayed[item.key]
+      local good=matched
+      if rule then good=not matched end
+      local title=good and "有利" or "不利"
+      local result=rule and (matched and "生效 · "..rule[2] or "未生效 · "..rule[3]) or title
+      if same then
+        item.info.result=result
+        item.info.good=good
+        item.info.seq=view.seq+1
+      end
+      cue(view,{kind="verdict",actor=pending.actor,title=title})
+      keep(view.log,shown(id,pending.actor).." 的"..(same and item.info.title or "判定").." · "..result,60)
       view.judge=nil
     end
     return
@@ -350,6 +537,9 @@ local function notice(id,cmd,raw,count)
   local sound=view.voice
   view.voice=nil
   local k=e.type
+  if k=="#StartPindianReason" or k=="#ShowPindianCard" or k=="#ShowPindianResult" then
+    return pointNotice(view,id,e)
+  end
   local kind=kinds[k]
   if not kind then return end
   local actor=seat(e.from)
@@ -373,7 +563,13 @@ local function notice(id,cmd,raw,count)
         table.insert(cards,cardText(public))
         if not data.card then data.card=public end
         local card=H.card(c)
-        if card then keep(view.cards,card,4) end
+        if card then
+          view.playNo=(view.playNo or 0)+1
+          card.playNo=view.playNo
+          card.playedBy=actor
+          card.responded=data.kind=="response"
+          keep(view.cards,card,4)
+        end
       end
     end
     -- A missing or concealed card does not create a face by inference.
@@ -387,6 +583,17 @@ local function notice(id,cmd,raw,count)
     if #title>0 and #title<=72 and title~=e.arg then data.title=title end
     if kind=="skill" and data.title and actor and type(e.arg)=="string" then
       local who=H.room:getPlayerById(actor)
+      -- Resolve game keys from an actual public equipment activation only.
+      local sk=Fk.skills[e.arg]
+      local key=sk and (sk.attached_equip or (sk.skeleton and sk.skeleton.attached_equip))
+      if not key then key=e.arg:match("^#([%w_]+)_skill$") or e.arg end
+      if type(key)=="string" and Fk.all_card_types[key] and key:match("^[%w_]+$") then
+        local spec=Fk:cloneCard(key)
+        if spec and spec.type==Card.TypeEquip then
+          data.gear=key
+          data.title=label(key)
+        end
+      end
       local known=actor==id or H.over or (H.revealed[id] or {})[actor]==who.general
       if known and sound and sound.name==e.arg and sound.general==who.general then
         data.voiceNumber=sound.number
@@ -428,6 +635,7 @@ local function notice(id,cmd,raw,count)
       end
     end
   end
+  if kind=="judgeStart" or kind=="judgeDraw" or kind=="retrial" or kind=="judge" then recordJudge(view,e,data) end
   if count and (kind=="dying" or kind=="damage" or kind=="death") then
     H.metrics[kind]=H.metrics[kind]+1
   end
@@ -440,7 +648,8 @@ local function notice(id,cmd,raw,count)
   if text~="" then keep(view.log,text,60) end
 end
 function H.notify(id,cmd,raw,count)
-  if cmd=="GameLog" or cmd=="MoveCards" or cmd=="Animate" or cmd=="LogEvent" then
+  if cmd=="GameLog" or cmd=="MoveCards" or cmd=="Animate" or cmd=="LogEvent" or
+      cmd=="FillAG" or cmd=="TakeAG" or cmd=="CloseAG" then
     local ok,err=pcall(notice,id,cmd,raw,count)
     if not ok then H.note("log",tostring(err)) end
   end
@@ -515,7 +724,9 @@ local function snapshot(id)
   return json.encode({stage=H.over and "over" or "game",turn=turn and turn.id or 0,
     me=id,round=room:getBanner("RoundCount") or 0,phase=phase,players=list,
     hand=handView,extraCards=cards(extra,req),deck=#room.draw_pile,discard=#room.discard_pile,
-    log=view.log,cues=view.cues,request=ask,winners=H.winners,["table"]=view.cards})
+    log=view.log,cues=view.cues,request=ask,offer=offered(view,req),
+    judgment=judgeView(view),discardRevision=view.pileVersion or 0,
+    winners=H.winners,["table"]=view.cards})
 end
 function H.snapshot(id)
   local ok,result=pcall(snapshot,id)

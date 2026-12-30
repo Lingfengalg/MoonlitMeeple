@@ -84,7 +84,10 @@ def files(phase):
             if not p.is_file() or "__pycache__" in p.parts:continue
             if f.name=="evidence" and not evidence_file(p):continue
             if f.name=="proof" and (p.parent!=f or p.name not in selected):continue
-            if p.suffix.lower() not in KEEP and p.name not in {"LICENSE","COPYING"}:continue
+            if p.relative_to(ROOT).as_posix()=="web/table-foley.mp3":
+                if p.is_symlink() or p.resolve()!=p or hashlib.sha256(p.read_bytes()).hexdigest()!="928c2f8764a1c6cff25fdcbd5ab38857fee257e151cd5a53e040a50403430a8e":
+                    raise ValueError("Unreviewed sound")
+            elif p.suffix.lower() not in KEEP and p.name not in {"LICENSE","COPYING"}:continue
             if p.is_symlink() or not p.resolve().is_relative_to(f):
                 raise ValueError("Unexpected link")
             if f.name not in {"evidence","proof"} and p.suffix.lower() in {".png",".jpg"}:

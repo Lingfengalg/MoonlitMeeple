@@ -186,3 +186,5 @@
 .fx-scene[data-animation=big]{--tone:255 212 113}
 .fx-scene[data-animation=big] .fx-major{letter-spacing:.24em;text-shadow:0 0 14px #ffbe659c}
 .fx-original { position:absolute; transform:translate(-50%,-50%); object-fit:contain; pointer-events:none; opacity:.9; }
+
+.fx-gear-proc{position:absolute;border:2px solid #ffe396;border-radius:10px;box-shadow:inset 0 0 12px #f8cd61,0 0 15px #ffad35;pointer-events:none}

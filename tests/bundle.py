@@ -77,10 +77,13 @@ def pathcheck(name):
             "Unsafe relative path")
     require(all(p.lower() not in EXCLUDED and not p.lower().startswith(".env.") for p in parts),
             "Cache or private file present")
+    if name in {"web/table-foley.mp3","MoonlitMeeple/web/table-foley.mp3"}:
+        return  # Its exact public Foley hash is checked in check_sources below.
     require(PurePosixPath(name).suffix.lower() not in DISALLOWED, "Unexpected binary or media file")
 
 
 REVIEWED = {
+    "web/table-foley.mp3":"928c2f8764a1c6cff25fdcbd5ab38857fee257e151cd5a53e040a50403430a8e",
     "requirements-linux.lock":"36bd8b0d39416493390d3b22b46fdc3b869513bd90bb3690280a3062018b22f5",
     "docs/showcase.png":"6a6fb1609ab8a8d8e8e91f8993b9eb315679065488c42c3aa07c8cecc26f1633",
     "docs/adwaita-manifest.json":"8177ba00e695cb945939fac518a4480420097f2f6396472c27a2152ccddafadd",
@@ -255,6 +258,15 @@ def check_archive(path):
             "tests/test_desktop_music.py","tests/test_room_chat.py","tests/test_native_audio.py",
             "tests/test_skill_actions.py","tests/skill_actions.mjs","tests/equipment.mjs",
             "tests/owner_media.mjs","tests/room_chat.mjs","tests/player_path.mjs"})
+        must_have.update({
+            "tools/local_agent.py","tools/example_strategy.py","server/arena.py","server/native_client.py",
+            "web/local-pair.js","web/field.css","web/court.css","web/cloud-seal.svg","web/table-foley.mp3",
+            "docs/experience-review.md","docs/strategy-arena.md","docs/taikyoku-notices.txt","docs/taikyoku.md",
+            "tests/taikyoku.mjs","tests/taikyoku-flow.mjs","tests/test_taikyoku.py","tests/test_taikyoku_room.py",
+            "tests/test_dungeon.py","tests/test_native_duel.py","tests/connector-flow.mjs","tests/sound-policy.mjs",
+            "tests/decision.mjs","tests/test_table_feedback.py","tests/test_three_tables.py","tests/entry-flow.mjs",
+            "tests/test_arena.py","tests/test_local_agent.py","server/taikyoku.py","server/taikyoku_pieces.json",
+            "server/taikyoku_moves.json","server/taikyoku_setup.json","web/taikyoku.css","web/taikyoku.js","web/taikyoku-names.js"})
         private = {n for n in must_have if n.startswith(("evidence/","proof/"))}
         private.update({"proof/adapters-test.json","proof/light-test.json","proof/boards-test.json",
                         "evidence/validation.json","proof/freekill-effects.json"})

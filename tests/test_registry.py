@@ -55,13 +55,17 @@ class Directory(unittest.TestCase):
                         self.assertFalse({"password","token","hands","deck","seed"} & set(snapshot))
                         self.assertLessEqual(len(encode(snapshot)),16*1024)
                         self.assertEqual(snapshot,engine.view(actor))
-                    if game!="campaign":
+                    if game!="campaign" and spec.bot:
                         self.assertIn(engine.turn,range(1,count+1))
                         action=engine.bot_action()
                         self.assertIs(type(action),dict)
                         self.assertLess(len(encode(action)),4000)
                         engine.act(engine.turn,action)
                         self.assertLess(len(encode(engine.view(1))),32*1024)
+                    elif game!="campaign":
+                        self.assertIn(engine.turn,range(1,count+1))
+                        with self.assertRaises(ValueError):
+                            engine.bot_action()
 
     def test_options(self):
         for key,spec in GAMES.items():
@@ -79,7 +83,7 @@ class Directory(unittest.TestCase):
 
     def test_registry_rejects_drift(self):
         for field,value in [("client","../escape"),("client","https://example.invalid"),
-                            ("suggested",5),("seats",[2,1]),("delay",0),("help",[])]:
+                            ("suggested",5),("seats",[2,1]),("delay",0),("bot",1),("bot","false"),("help",[])]:
             e=deepcopy(SOURCE)
             e["games"]["nim"][field]=value
             with self.assertRaises(ValueError):

@@ -37,6 +37,19 @@ const kindMap = {
   king:'kingdom',kingdom:'kingdom',equipicon:'equip',delayedtrick:'judge',
   suit:'suit',role:'role',death:'death',magatama:'hp',state:'state',mark:'mark'
 };
+const deskSkins={
+  "selfarea/choice-button": "take",
+  "selfarea/choice-button-gray": "take-muted",
+  "selfarea/choice-button-end": "pass",
+  "selfarea/choice-button-end-gray": "pass-muted",
+  "selfarea/self-equip-slot": "slot",
+  "selfarea/self-equip-item": "fitted",
+  "selfarea/dashboard-equip": "kit",
+  "photo/frame/self/bronze": "seat",
+  "photo/frame/others/bronze": "guest",
+  "system/topbg": "head",
+  "popup/skill-bg": "skill-name"
+};
 const specials = new Map(Object.entries({
   'background':'ui:lobby','gamebg':'ui:game','table':'ui:game',
   'card/card-back':'ui:back','card/unknown':'ui:unknown','card/chosen':'ui:chosen',
@@ -104,6 +117,10 @@ export function classify(path) {
   if (img<0 && !local && parts.length>1) paths.push(names.slice(1).join('/'));
   let key='';
   for (const p of paths) if ((key=identify(p))) break;
+  if(!key&&pkg==='lunarltk-qsgs-ui'&&after.at(-1)?.endsWith('.png')){
+    const path=after.join('/').slice(0,-4);
+    if(Object.hasOwn(deskSkins,path))key='desk:'+deskSkins[path];
+  }
   if (!key) return;
   const right=known.get(key.replace(/^(?:avatar|dual):/,'general:'))?.pack||'';
   const owner=mobilePacks.has(right)?'mobile':right.startsWith('tenyear_')?'tenyear':right;
@@ -405,6 +422,7 @@ export function bitmap(key,cls='',fallback=null,thumbnail=false){
   img.decoding='async'; img.draggable=false;
   img.dataset.asset=lower(key);
   img.dataset.origin=originOf(key);
+  if(key.startsWith('card:')&&active.get(lower(key))?.verified)img.dataset.printed='true';
   img.dataset.art=key.startsWith('avatar:')?'avatar':key.startsWith('dual:')?'dual':'picture';
   if(thumbnail||cls.includes('pack-thumb')){img.loading='lazy';img.fetchPriority='low';}
   img.addEventListener('error',()=>retryImage(img,url),{once:true});
@@ -430,6 +448,7 @@ export function portraitBitmap(key,cls,small=false,thumbnail=false){
 }
 
 const styles={
+  ...Object.fromEntries(Object.values(deskSkins).map(k=>['desk:'+k,'desk-'+k])),
   'ui:lobby':'lobby','ui:game':'game','ui:back':'back','ui:generalback':'generalback',
   'ui:timebar':'timebar','ui:equipbg':'equip','button:active/normal':'skill',
   'button:active/pressed':'pressed','button:active/disabled':'disabled'

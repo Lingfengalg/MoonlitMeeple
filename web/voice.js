@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Short non-musical effects supplied by the player. No remote sound, media tags or URLs.
 import {ClipCache,automaticBudget} from './clip-cache.js';
-import {useMixer} from './audio-bridge.js';
+import {useMixer,voiceContext,manualSound} from './audio-bridge.js';
 import roster from './rosters.js';
 import { asset, zipEntries, takeSoundSelection } from './pack.js';
 
@@ -140,6 +140,7 @@ export function cueNames(cue,state){
   const general=lower(actor.general?.key);
   if(cue.kind==='mobile'&&Number.isInteger(cue.number)&&cue.number>=1&&cue.number<=12)
     return [keyOf('skill','mobile_effect'+cue.number)];
+  if(cue.kind==='skill'&&cue.gear&&/^[a-z0-9_]+$/.test(cue.gear))return [keyOf('card',cue.gear),keyOf('skill',cue.gear)];
   if(cue.kind==='skill'&&cue.title&&general){
     const key=visibleSkill(actor,cue.title);
     if(key){
@@ -187,7 +188,7 @@ export function nativeCueNames(cue,state){
 let rows=[], revision='', storage=true, channel, pending=null;
 let mounted=new Map(), mountIssue='', scanNumber=0, verifiedCount=0;
 let active=new Map(), variants=new Map();
-let enabled=false, volume=.4, context, gain, current, generation=0;
+let enabled=false, volume=.4, context, gain, current, generation=0, pendingLead=0;
 const preference='jiangyue.voice.preferred.v1';
 const budgetKey='jiangyue.clip-cache.v1';
 const automatic=hasDOM?automaticBudget(navigator.deviceMemory,
@@ -198,41 +199,46 @@ try{
   if(['0','16','32','64','128','256'].includes(choice))budget=choice;
 }catch{}
 const decodedClips=new ClipCache(budget==='auto'?automatic:Number(budget));
-let rememberSound=false;
+let rememberSound=true,drawScope='all';
 if(hasDOM)try{
   const value=localStorage.getItem(preference);
-  rememberSound=value==='on'||value==='off';
+  rememberSound=value!=='session';
+  const draw=localStorage.getItem(preference+'.draw');
+  if(rememberSound&&['self','off'].includes(draw))drawScope=draw;
   const vol=Number(localStorage.getItem(preference+'.volume'));
   if(rememberSound&&Number.isFinite(vol)&&vol>=0&&vol<=1&&localStorage.getItem(preference+'.volume')!==null)volume=vol;
 }catch{}
 function rememberMix(){
   try{
     if(!rememberSound){
-      localStorage.removeItem(preference);localStorage.removeItem(preference+'.volume');
+      localStorage.setItem(preference,'session');localStorage.removeItem(preference+'.volume');
+      localStorage.removeItem(preference+'.draw');
     }else{
       localStorage.setItem(preference,enabled?'on':'off');
       localStorage.setItem(preference+'.volume',String(volume));
+      localStorage.setItem(preference+'.draw',drawScope);
     }
     return true;
   }catch{return false;}
 }
-export function restoreVoice(){
-  if(!hasDOM||!rememberSound)return;
-  const controller=new AbortController();
-  const resume=async event=>{
-    if(!event.isTrusted||document.hidden)return;
-    try{
-      if(localStorage.getItem(preference)!=='on'){controller.abort();return;}
-      await unlock();await audioReady;
-      if(controller.signal.aborted||localStorage.getItem(preference)!=='on')return;
-      controller.abort();
-      enabled=active.size>0;
-      window.dispatchEvent(new Event('jiangyue-audio-changed'));
-    }catch{ /* Allow another trusted gesture where activation was deferred. */ }
-  };
-  for(const name of ['pointerdown','keydown','touchend'])
-    window.addEventListener(name,resume,{signal:controller.signal,capture:true,passive:true});
-  window.addEventListener('pagehide',()=>controller.abort(),{once:true});
+function changed(){window.dispatchEvent(new Event('jiangyue-audio-changed'));}
+export function soundStatus(){
+  if(!enabled)return 'off';
+  if(!volume)return 'quiet';
+  return context?.state==='running'?'on':'resume';
+}
+let intent=0, warned=false;
+export async function setVoiceEnabled(value,automatic=false){
+  if(!automatic)manualSound(value);
+  const ticket=++intent;
+  if(value){
+    await unlock();
+    if(ticket!==intent||document.hidden)return soundStatus();
+    // Let a mounted package become available after the first gesture.
+    enabled=true;warned=false;
+  }else{enabled=false;stopVoice();decodedClips.clear();}
+  rememberMix();changed();
+  return soundStatus();
 }
 const lastChoice=new Map();
 function synchronize(snapshot){
@@ -254,7 +260,7 @@ function synchronize(snapshot){
     variants.get(stem).push(key);
   }
   for(const keys of variants.values())keys.sort(humanSort.compare);
-  if(!active.size)enabled=false;
+  // Switching optional packs need not mute ordinary board sounds.
   window.dispatchEvent(new Event('jiangyue-audio-changed'));
 }
 function storeSnapshot(next,base){
@@ -363,32 +369,46 @@ async function commit(groups,base){
 }
 export const hasSound=key=>active.has(lower(key));
 export function stopVoice(){
-  generation++;
+  generation++;pendingLead=0;activeDraw=0;
   if(current){try{current.stop();}catch{} current.disconnect(); current=null;}
 }
 async function unlock(){
-  if(!context){
-    context=new AudioContext();
+  if(!context||context.state==='closed'){
+    context=voiceContext();
+    // The shared bridge publishes context changes.
     gain=context.createGain();gain.gain.value=volume;gain.connect(context.destination);
   }
-  if(context.state==='suspended')await context.resume();
+  if(['suspended','interrupted'].includes(context.state))await context.resume();
   requireValue(context.state==='running','请在浏览器中允许本机声音。');
 }
 async function sound(key, preview=false){
   const entry=active.get(key);
   if(!entry||!context||context.state!=='running'||(!enabled&&!preview)||document.hidden)return false;
+  const draw=!preview&&key==='audio:system/draw';
+  if(draw&&(current||pendingLead))return false;
+  // Keep the decoded sample in cache even when it arrives after its visual event.
+  const deadline=draw?performance.now()+720:Infinity;
   stopVoice();const serial=generation;
-  const decoded=await decodedClips.get(entry.digest||entry.blob,async()=>{
-    const clip=await context.decodeAudioData(await readClip(entry));
-    requireValue(clip.duration>0&&clip.duration<=cap.seconds&&clip.numberOfChannels<=2);
-    return clip;
-  });
-  if(serial!==generation||document.hidden)return false;
+  if(!draw)pendingLead=serial;
+  else activeDraw=serial;
+  let decoded;
+  try{
+    decoded=await decodedClips.get(entry.digest||entry.blob,async()=>{
+      const clip=await context.decodeAudioData(await readClip(entry));
+      requireValue(clip.duration>0&&clip.duration<=cap.seconds&&clip.numberOfChannels<=2);
+      return clip;
+    });
+  }finally{
+    if(pendingLead===serial)pendingLead=0;
+  }
+  if(serial!==generation||document.hidden||context.state!=='running'||(draw&&performance.now()>deadline))return false;
   window.dispatchEvent(new Event('jiangyue-clip-ready'));
   const source=context.createBufferSource();
   source.buffer=decoded;
-  source.connect(gain);
-  source.onended=()=>{source.disconnect();if(current===source)current=null;};
+  const trim=draw?context.createGain():null;
+  if(trim){trim.gain.value=.48;trim.connect(gain);}
+  source.connect(trim||gain);
+  source.onended=()=>{source.disconnect();trim?.disconnect();if(current===source){current=null;activeDraw=0;}};
   current=source;source.start(0);
   return true;
 }
@@ -397,15 +417,38 @@ export async function previewClip(key){
   await unlock();
   return sound(key,true);
 }
+let activeDraw=0,lastDraw=-Infinity, lastLead=-Infinity, soundTable='', retryAfter=0;
+const sounded=new Set();
 export function playCue(cue,state){
-  if(!enabled||!active.size||!hasDOM||document.hidden)return false;
+  if(!cue||cue.kind==='turn'||soundStatus()!=='on'||!hasDOM||document.hidden)return false;
+  if(cue.kind==='draw'&&(drawScope==='off'||(drawScope==='self'&&cue.actor!==state?.me)))return false;
+  if(!active.size){
+    if(mountIssue&&performance.now()>=retryAfter){
+      retryAfter=performance.now()+30000;
+      void refreshDirectory();
+    }
+    return false;
+  }
+  const table=[state?.code,state?.generation,state?.me].join('/');
+  if(soundTable!==table){soundTable=table;sounded.clear();lastDraw=lastLead=-Infinity;}
+  const id=Number.isSafeInteger(cue.seq)?cue.kind+'/'+cue.seq:'';
+  if(id&&sounded.has(id))return false;
+  const now=performance.now();
+  // A native draw is an accent, never a reason to cut short speech or play a turn ping.
+  if(cue.kind==='draw'&&(current||pendingLead||now-lastDraw<1600||now-lastLead<650))return false;
   // General-specific victory speech retains priority over the system sound.
   for(const stem of [...cueNames(cue,state),...nativeCueNames(cue,state)]){
     const matches=active.has(stem)?[stem]:variants.get(stem);
     if(!matches?.length)continue;
     const next=((lastChoice.get(stem)??-1)+1)%matches.length;
     lastChoice.set(stem,next);
-    sound(matches[next]).catch(()=>{});
+    if(id){sounded.add(id);if(sounded.size>64)sounded.delete(sounded.values().next().value);}
+    if(cue.kind==='draw')lastDraw=now;else lastLead=now;
+    sound(matches[next]).catch(()=>{
+      if(enabled&&!warned&&!document.hidden){
+        warned=true;window.dispatchEvent(new Event('jiangyue-voice-error'));
+      }
+    });
     return true;
   }
   return false;
@@ -420,7 +463,8 @@ if(hasDOM){
   picked();
   window.addEventListener('jiangyue-local-folder',picked);
   window.addEventListener('jiangyue-pack-refreshed',event=>{if(!event.detail?.initial)refreshDirectory();});
-  window.addEventListener('pagehide',()=>{pending=null;enabled=false;stopVoice();decodedClips.clear();});
+  window.addEventListener('pagehide',()=>{intent++;pending=null;stopVoice();decodedClips.clear();});
+  window.addEventListener('pageshow',e=>{if(e.persisted)changed();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
 }
 
@@ -529,21 +573,34 @@ export async function mountVoice(root){
   const folderStats=tag('p','v-directory');folderStats.dataset.testid='voice-directory';
   const sourceTitle=tag('h3','','本机音效');
   const mix=button('','voice-enable',async()=>{
-    if(enabled){enabled=false;stopVoice();decodedClips.clear();rememberMix();note.textContent='对局音效已关闭。';refreshPanel();return;}
-    try{await unlock();enabled=true;rememberMix();note.textContent='本页面将按公开对局事件播放。';refreshPanel();}
-    catch{note.textContent='请在本机浏览器中启用 Web Audio。';}
+    try{
+      const next=await setVoiceEnabled(!enabled||soundStatus()==='resume');
+      note.textContent={on:active.size?'仅播放原包音效。摸牌轻放，切换回合静音。':'暂无可用音效，请先加载原包。',quiet:'音量为零，请调高效果音量。',off:'对局音效已关闭。',resume:'请再点一次恢复声音。'}[next];
+    }catch{note.textContent='请在本机浏览器中启用 Web Audio。';}
   });
   const lvl=tag('input','');lvl.type='range';lvl.min='0';lvl.max='100';
   lvl.dataset.testid='voice-volume';lvl.value=Math.round(volume*100);lvl.setAttribute('aria-label','效果音量');
   const percent=tag('output','',lvl.value+'%');
   lvl.oninput=()=>{volume=Number(lvl.value)/100;percent.textContent=lvl.value+'%';if(gain)gain.gain.value=volume;};
-  lvl.onchange=()=>{if(rememberSound)rememberMix();};
+  lvl.onchange=()=>{if(rememberSound)rememberMix();changed();};
+  const drawSelect=tag('select','pack-control');
+  drawSelect.dataset.testid='voice-draw';
+  drawSelect.setAttribute('aria-label','摸牌声');
+  for(const [key,label] of [['all','全桌'],['self','只听自己'],['off','关闭']])drawSelect.add(new Option(label,key));
+  drawSelect.value=drawScope;
+  drawSelect.onchange=()=>{
+    if(!['all','self','off'].includes(drawSelect.value))return;
+    drawScope=drawSelect.value;
+    if(activeDraw)stopVoice();
+    const saved=rememberMix();
+    note.textContent=!saved?'浏览器未允许保存，仅在本页生效。':'仅改变原包摸牌声，武将和卡牌语音不变。';
+  };
   const sticky=tag('input','');sticky.type='checkbox';sticky.dataset.testid='voice-remember';sticky.checked=rememberSound;
   sticky.onchange=()=>{
     rememberSound=sticky.checked;
     const ok=rememberMix();
     note.textContent=!ok?'浏览器未允许保存，仅在本页生效。':
-      rememberSound?'已记住开关和音量。刷新后首次点击页面才会启用声音。':'下次刷新恢复默认静音。';
+      rememberSound?'已记住开关、音量和摸牌偏好。刷新后首次点击页面才会启用声音。':'下次刷新恢复默认开启，首次点按后播放。';
   };
   const cacheSelect=tag('select','pack-control');
   cacheSelect.setAttribute('aria-label','语音内存缓存上限');cacheSelect.dataset.testid='voice-budget';
@@ -641,13 +698,13 @@ export async function mountVoice(root){
       row.dataset.testid='voice-entry';row.dataset.key=entry.key;
       return row;
     });
-    if(!visible.length)visible.push(part('pack-empty',active.size?'没有匹配的声音。':'尚未启用本机音效。'));
+    if(!visible.length)visible.push(part('pack-empty',active.size?'没有匹配的声音。':'尚未加载原包音效，未匹配的事件保持安静。'));
     if(view<found.length)visible.push(button('再看 30 条','voice-more',()=>{view+=30;displayList();}));
     list.replaceChildren(...visible);
   }
   function refreshPanel(){
-    mix.textContent=enabled?'关闭对局音效':'开启对局音效';
-    mix.setAttribute('aria-pressed',String(enabled));mix.disabled=!active.size;
+    mix.textContent=soundStatus()==='resume'?'恢复对局音效':enabled?'关闭对局音效':'开启对局音效';
+    mix.setAttribute('aria-pressed',String(enabled));mix.disabled=false;
     chooseLast.hidden=!pending;
     if(pending)manual.open=true;
     for(const b of [browse,zipped,chooseLast])b.disabled=busy||!consent.checked;
@@ -677,7 +734,7 @@ export async function mountVoice(root){
   }
   const description=part('v-copy',
     tag('p','','可加选 audio 目录或 ZIP。支持 MP3、WAV、Ogg 与 Opus，单条至多 15 秒、2 MiB。'),
-    tag('p','','默认静音，开启后随对局事件播放。浏览器导入优先于'+mountName+'，刷新清单请到“画面”。'),
+    tag('p','','对局声音默认开启，首次操作后可播放。右上角可随时关闭。浏览器导入优先于'+mountName+'，刷新清单请到“画面”。'),
     tag('p','','客户端专用音效按文件摘要核对。准备和互动道具音目前仅支持试听。'),
     tag('label','v-consent',consent,'单独导入到此浏览器时，我确认有权使用所选语音与短音效。背景音乐请单独选择。'));
   const manual=tag('details','v-manual',tag('summary','','另外导入到此浏览器'),description,
@@ -685,7 +742,8 @@ export async function mountVoice(root){
   manual.open=!mounted.size||!!pending;
   root.replaceChildren(part('pack-line',sourceTitle,catalogCount),folderStats,
     part('v-line',mix,tag('label','v-level','音量',lvl,percent),halt),
-    tag('label','v-consent',sticky,'记住对局音效开关和音量'),note,cacheView,manual,
+    part('v-line',tag('label','v-level','摸牌声',drawSelect),tag('small','pack-muted','只用原包短音，切换回合静音。')),
+    tag('label','v-consent',sticky,'记住音效开关、音量和摸牌偏好'),note,cacheView,manual,
     part('v-split',part('v-side',tag('h4','','音效来源'),sources,tag('small','pack-muted',storage?'单独导入 '+(weight(rows)/MiB).toFixed(1)+' MiB · 不上传':'单独导入仅本页可用')),
       part('v-entries',search,list)));
   root.closest('dialog')?.addEventListener('close',()=>{operation?.abort();stopVoice();},{once:true});
@@ -758,4 +816,4 @@ export async function mountIndex(root){
   listen(root,()=>redraw());redraw();
 }
 
-useMixer({playCue,stopVoice});
+useMixer({playCue,stopVoice,soundStatus,setVoiceEnabled,getVolume:()=>volume});

@@ -1,12 +1,14 @@
 # MoonlitMeeple · 江月桌游会馆
 
-在一台电脑上开桌，用浏览器打牌、下棋，或主持一场有迷雾地图的冒险。空位可以交给陪练，对手看不到你的暗牌。项目自带 **20 个入口**，包括 15 款 BGG 榜内传统桌游、尼姆、两款原创桌游、一个跑团工作台和新月杀。
+**friends.3-rc.1 · 大局将棋联机版**　[双机 AI 赛 · 规则、接口与提示词](docs/strategy-arena.md) · [跑团、百分骰与 AI 主持助理](docs/campaign.md) · [交互与素材记录](docs/experience-review.md) · [版本说明](CHANGELOG.md)
+
+在一台电脑上开桌，用浏览器打牌、下棋，或主持一场有迷雾地图的冒险。支持陪练的桌子会自动补上空位，对手看不到你的暗牌。本版有 **21 个入口**，包括 15 款 BGG 榜内传统桌游、尼姆、[大局将棋](docs/taikyoku.md)、两款原创桌游、一个跑团工作台和新月杀。大局将棋是朋友贡献的双人桌，需要两位玩家入座。桌面与手机浏览器的视觉和触控验收仍待完成。
 
 **[邀请制会馆与房间聊天](docs/invited-hosting.md) · [按需加载与缓存](docs/media-cache.md) · [私有实例试运行](docs/private-trial.md)**
 
 **[加入一款游戏](CONTRIBUTING.md) · [完整覆盖与限制](docs/coverage.md) · [小型主机与带宽](docs/hosting.md) · [版本记录](CHANGELOG.md)**
 
-![轻量模式下的江月大厅，桌面浏览器实测](docs/showcase.png)
+![旧版轻量模式大厅，预览版以实际入口为准](docs/showcase.png)
 
 ## 先开一桌
 
@@ -17,6 +19,18 @@
 3. 保持窗口打开。浏览器进入 **[游戏大厅](http://127.0.0.1:8765/)** 或 **[新月杀](http://127.0.0.1:8765/freekill)**。退出时在原窗口按 Ctrl+C 或运行 `.\stop.cmd`。
 
 轻量模式先停止普通实例，再运行 `.\.venv\Scripts\python.exe -B -E -s start.py --light`。普通模式也可以直接进入[省流大厅](http://127.0.0.1:8765/?lite=1)。若端口已被其他应用占用，追加 `--port 8877`，按新端口访问和退出。
+
+### 牌桌与原包音效预览（friends.3-preview.3）
+
+已解压的新月杀客户端可直接给本机牌桌提供卡图、短音和字体。先按上文准备项目环境。正常实例可以继续留在 8765，以下示例将预览放在另一端口。将目录替换为本机已授权的客户端根目录，其中应有 `packages`。只提供经格式校验和白名单识别的资源。
+
+```powershell
+.\.venv\Scripts\python.exe -B -E -s start.py --client-dir "D:\Games\FreeKill-release" --port 8769 --light
+```
+
+进入 [本机预览](http://127.0.0.1:8769/freekill)。新月杀只从已挂载的素材包播放音效，切换回合静音，摸牌音量为原包播放增益的 48%。在「设置 → 语音与音效 → 摸牌声」选择全桌、只听自己或关闭。迟到的短音不会打断语音。桌布可在局内「设置」切换。目录扫描在启动时进行，换包后需重启预览。首次操作启用对局音效，不向服务器同步素材。若要恢复旧界面，只需关闭预览窗口，回到原来的地址。该选项不能与 `--ssh-only`、`--pack-dir`、`--art-dir` 组合。
+
+运行 `.\.venv\Scripts\python.exe -B -E -s -m unittest discover -s tests -p test_effects.py` 检查事件与可见性。装有 Node.js 的环境可运行 `node tests/decision.mjs`，使用真实 Lua 快照与内存 DOM 检查交互。此项不验证浏览器排版。双人对局回归用 `python -B -m unittest tests.test_native_duel`。使用 `node tests/sound-policy.mjs` 检查不发声的播放事件，`node tests/connector-flow.mjs` 检查地图导入、AI 旁白审核和策略赛回看。
 
 ### Linux x86-64
 
@@ -57,7 +71,7 @@ python3 -m venv .venv
 
 原版规则、技能、请求处理和 AI 来自固定版本的 FreeKill Lua 源码。网页在本机承载这些代码，采用自己的房间和浏览器协议，不连接官方账号或原生大厅。没有把无名杀引擎混入项目。
 
-本版提供原创牌桌、触屏操作和跟随真实事件的出牌、技能、判定、伤害、响应、濒死等反馈。界面可跳过或关闭动效。`7,744` 条原包索引仅列文件路径和标识，**不含商业原画、配音、音乐和专有特效文件**。已有合法素材时，可使用[本机资源面板](docs/pack.md)管理图片、短音效、字体与特效。音乐仅在玩家自己的浏览器里手动载入和播放。武将主图缺失时可显示明确标记的[同人物其他版本](docs/portrait-variants.md)。页面默认静音，素材不随房间消息上传。新月杀代码和素材的许可分别核对，见[十周年](docs/tenyear.md)、[手杀](docs/mobile-audit.md)与[素材审计](docs/materials.md)。
+本版提供原创牌桌、触屏操作和跟随真实事件的出牌、技能、判定、伤害、响应、濒死等反馈。界面可跳过或关闭动效。`7,744` 条原包索引仅列文件路径和标识，**不含商业原画、配音、音乐和专有特效文件**。已有合法素材时，可使用[本机资源面板](docs/pack.md)管理图片、短音效、字体与特效。音乐仅在玩家自己的浏览器里手动载入和播放。武将主图缺失时可显示明确标记的[同人物其他版本](docs/portrait-variants.md)。右上角的声音键默认开启，首次操作后播放。关闭后会记住选择。素材不随房间消息上传。新月杀代码和素材的许可分别核对，见[十周年](docs/tenyear.md)、[手杀](docs/mobile-audit.md)与[素材审计](docs/materials.md)。
 
 ## 开发和投稿
 

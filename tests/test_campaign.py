@@ -33,6 +33,42 @@ class CampaignTest(unittest.TestCase):
             self.c.act(pid, action)
         self.assertEqual(before, [dump(self.c.view(i)) for i in self.c.ids])
 
+    def test_trial_group(self):
+        data=dict(op='trial_group',v=1,crew=[[n,[12]*6,[75]*3] for n in self.c.names])
+        self.blocked(2,data)
+        self.blocked(1,dict(data,v=True))
+        self.blocked(1,dict(data,crew=data['crew'][::-1]))
+        bad=deepcopy(data)
+        bad['crew'][-1][-1][-1]=101
+        self.blocked(1,bad)
+        self.c.act(2,dict(op='sheet',sheet=dict(private='secret')))
+        self.c.act(1,data)
+        self.assertTrue(all(s['percent']==[75]*3 for s in self.c.sheets))
+        self.assertEqual(self.c.sheets[1]['private'],'secret')
+        self.assertNotIn('secret',dump(self.c.view(3)))
+
+    def test_trial_modes(self):
+        self.blocked(2, dict(op="rules", rules=dict(trial="1d20")))
+        self.c.act(1, dict(op="rules", rules=dict(trial="1d20", dc=12)))
+        self.c.act(2,dict(op="sheet",sheet=dict(abilities=[9,12,12,12,12,12],percent=[65,10,40])))
+        action = dict(op="trial", notation="1d20", stat=0, private=True)
+        for bad in (dict(id=3),dict(stat=True),dict(notation="1d100"),dict(rolls=[20])):
+            self.blocked(2,dict(action,**bad))
+        other=self.c.view(3)
+        with patch.object(self.c.rng,'randint',return_value=13):
+            self.c.act(2,action)
+        result=self.c.view(2)['history'][-1]['roll']
+        self.assertEqual((result['score'],result['bonus'],result['success']),(12,-1,True))
+        self.assertEqual(self.c.view(1)['history'][-1]['roll'],result)
+        self.assertEqual(self.c.view(3),other)
+        self.c.act(1,dict(op='rules',rules=dict(trial='1d100')))
+        self.blocked(2,action)
+        for n in (64,65,66):
+            with patch.object(self.c.rng,'randint',return_value=n):
+                self.c.act(2,dict(action,notation='1d100',private=False))
+            self.assertEqual(self.c.view(3)['history'][-1]['roll']['success'],n<=65)
+        self.assertEqual(self.c.view(3)['stage'],0)
+
     def test_solo_preview_and_late_join(self):
         solo = start(ids=(1,))
         self.assertEqual(len(solo.view(1)["crew"]), 1)

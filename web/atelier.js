@@ -273,6 +273,26 @@ export function cover(box,id){
       if(angle>0)circle(0,0,4,'#6d2e1c');g.restore();
     }
     g.restore();
+  }else if(id==='taikyoku'){
+    // A long view across the 36-file field and the two royal guards.
+    fill('#45271a','#b48147','#4b2919');
+    for(let i=0;i<=36;i++){
+      const x=330+(i-18)*13, y=330+(i-18)*28;
+      line(x,-5,y,318,i%3?'#502e2275':'#522b1d',i%3?1:2);
+      const h=308*Math.pow(i/36,1.42);
+      line(0,h,660,h,i%3?'#371d1759':'#5a301d',i%3?1:1.7);
+    }
+    for(let r=0;r<6;r++)for(let k=-17;k<18;k++){
+      const scale=4.2+r*.21;
+      path('M'+(330+k*(13.5+r*.56))+' '+(12+r*13)+'l'+(-scale)+' '+(-.7*scale)+'v'+(-1.5*scale)+'h'+(2*scale)+'v'+(1.5*scale)+'z','#e7be82','#6c3627',.9);
+    }
+    for(const [x,y,angle,t] of [[206,176,-.19,'獅子'],[463,156,.18,'飛将'],[332,166,0,'王将']]){
+      g.save();g.translate(x,y);g.rotate(angle);shadow(13);
+      path('M-65 87L-53 -64L0 -89L53 -64L65 87Z','#6f351a','#492c1a',3);
+      path('M-65 78L-53 -73L0 -98L53 -73L65 78Z',gradient(0,-89,16,80,'#f5d399','#ffedbc','#d6a668'),'#82512c',2);
+      shadow();g.fillStyle=t==='王将'?'#8e241c':'#2d2117';g.font='bold 63px KaiTi,STKaiti,SimSun,serif';g.textAlign='center';
+      [...t].forEach((c,j)=>g.fillText(c,0,j*66-9));g.restore();
+    }
   }else if(id==='shogi'){
     fill('#543019','#daa365','#8c5129');
     for(let i=-5;i<18;i++){line(i*58,0,i*58-95,300,'#57351e7d',2);line(0,i*60-65,660,i*60+12,'#57351e7d',2);}

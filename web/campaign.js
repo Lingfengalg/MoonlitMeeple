@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {connectLocal,helperCommand} from './local-pair.js';
 // Original Tidal Beacon map, controls and seat-scoped journal. All rolls and game
 // outcomes originate from the server. The canvas only illustrates public tiles.
 const terrain = {'~':'水面', '.':'草地', f:'林地', '^':'山崖', '+':'小道', '=':'桥梁', s:'沙洲'};
@@ -11,6 +12,133 @@ const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= 1;
 const signed = n => (n >= 0 ? '+' : '') + n;
 const coordinate = (x, y) => y * 12 + x;
 const plane = node => node.getContext('2d');
+
+// Dungeon Revealer server/maps.ts. Project positions locally without sending paths or notes.
+export function revealTokens(data, roomLeft=32) {
+  const g=data?.grid, rows=data?.tokens;
+  if(!g||!Array.isArray(rows)||!rows.length||rows.length>roomLeft)
+    throw Error('需要网格和棋子，当前还可追加 '+roomLeft+' 枚。');
+  const w=g.columnWidth??g.sideLength,h=g.columnHeight??g.sideLength;
+  const ox=g.offsetX??g.x??0,oy=g.offsetY??g.y??0,ids=new Set();
+  const valid=v=>Number.isFinite(v)&&Math.abs(v)<=1e7;
+  if(![w,h,ox,oy].every(valid)||w<=0||h<=0)throw Error('请检查网格尺寸和偏移。');
+  return rows.map((t,i)=>{
+    const bad=()=>{throw Error('请检查第 '+(i+1)+' 枚棋子的编号、名称和位置。');};
+    if(typeof t?.id!=='string'||!t.id.trim()||ids.has(t.id)||!valid(t.x)||!valid(t.y))bad();
+    ids.add(t.id);
+    const x=Math.floor((t.x-ox)/w),y=Math.floor((t.y-oy)/h);
+    if(x<0||x>=12||y<0||y>=9||typeof (t.label??'')!=='string')bad();
+    const label=t.label?.normalize().trim()||'棋子'+(i+1);
+    if([...label].length>16||/\p{C}/u.test(label))bad();
+    return [label,x,y,t.isVisibleForPlayers===true];
+  });
+}
+// No nicknames, room identifiers, notes, free-form chat, hidden map, private rolls or keys.
+export function draftContext(p){
+  const lines=['当前公开场景：'+(p.scene?.text||'自由冒险，请由主持人补充场景。')];
+  const rolls=p.history.filter(x=>!x.whisper&&x.roll&&['roll','check'].includes(x.kind)).slice(-5);
+  if(rolls.length)lines.push('近期公开骰点：'+rolls.map(({roll:r})=>r.formula+' → '+r.total+
+    (typeof r.success==='boolean'?(r.success?'（通过）':'（未过）'):'')).join('，'));
+  lines.push('请给出下一段可供玩家选择的场景旁白。');
+  return lines.join('\n');
+}
+function dmPanel(game){
+  const box=node('details','cp-form');
+  const summary=input('dm-summary',draftContext(game.p),1400,'textarea');
+  const draft=input('dm-draft','',240,'textarea');
+  const port=number('dm-port',8791,8790,8799);
+  const command=node('code','ai-command');
+  port.oninput=()=>command.textContent=/^879[0-9]$/.test(port.value)?helperCommand('dm',port.value):'仅支持 8790 到 8799';
+  port.oninput();
+  const status=caption('核对公开场景和骰点，按需补充行动。模型只在本机窗口二次确认后收到上方文字。');
+  status.setAttribute('role','status');
+  const done=msg=>{game.dmLink?.close();game.dmLink=null;status.textContent=msg;};
+  const ask=act('连接自己的模型','dm-pair',()=>{
+    const text=summary.value.trim(),old=game.p.restores;
+    if(!text){status.textContent='请填写公开场景。';return;}
+    done('请在本机窗口配对并确认摘要。');
+    try{
+      const link=game.dmLink=connectLocal('dm',port.value,r=>{
+        if(game.dmLink!==link)return;
+        if(!box.isConnected||!game.gm||old!==game.p.restores||game.p.ending){done('进度已改变，请重新准备。');return;}
+        if(r.type==='paired'){link.send({type:'draft',summary:text});return;}
+        if(r.type==='draft'&&typeof r.text==='string'&&r.text.length<=240){
+          draft.value=r.text;done('草稿已放入下方，请审阅后发布。');draft.focus();
+        }
+      },done);
+    }catch(e){done(e.message);}
+  });
+  const publish=act('审核后向全团发布','dm-publish',()=>{
+    const text=draft.value.trim();
+    if(!text||!game.gm||game.p.ending||!box.isConnected)return;
+    if(game.send({op:'chat',text:'【旁白】'+text})!==false){draft.value='';game.tabTo('log');}
+  });
+  const sync=act('重新取公开骰点','dm-refresh',()=>{summary.value=draftContext(game.p);});
+  box.append(node('summary','','AI 主持助理 · 可选'),field('即将分享的摘要',summary),sync,status,
+    field('本机工具端口',port),command,ask,field('旁白草稿 · 可手动粘贴',draft),publish);
+  return box;
+}
+
+function importTokens(game) {
+  const file=input('dr-file','',0,'file'), note=caption(''), box=node('details');
+  file.accept='.json,application/json';
+  note.setAttribute('role','status');
+  const [row,share]=checkbox('允许玩家看见来源中标为公开的棋子','dr-public',false);
+  const port=number('dr-port',8792,8790,8799);
+  const command=node('code','ai-command');
+  port.oninput=()=>command.textContent=/^879[0-9]$/.test(port.value)?helperCommand('map',port.value):'仅支持 8790 到 8799';
+  port.oninput();
+  const old=game.p.restores;
+  const valid=()=>box.isConnected&&game.gm&&old===game.p.restores&&!game.p.ending;
+  function stop(){game.mapLink?.close();game.mapLink=null;}
+  function reset(){
+    stop();pending=[];version++;add.disabled=true;share.checked=false;note.textContent='';
+    add.textContent='确认追加';return version;
+  }
+  function preview(data){
+    pending=revealTokens(data,32-game.p.pieces.length);
+    note.textContent=pending.map(([l,x,y,p])=>ref(x,y)+' '+l+(p?'（原公开）':'（隐藏）')).join(' · ');
+    add.textContent='确认追加 '+pending.length+' 枚';add.disabled=false;
+  }
+  const pull=act('连接本机 Dungeon Revealer','dr-pair',()=>{
+    if(!valid())return;
+    const v=reset();file.value='';note.textContent='请在本机窗口核对地图棋子并确认。';
+    const failed=msg=>{if(v===version){stop();note.textContent=msg;}};
+    try{
+      const link=game.mapLink=connectLocal('map',port.value,r=>{
+        if(game.mapLink!==link||v!==version)return;
+        if(!valid())return failed('进度已改变，请重新连接。');
+        if(r.type==='paired'){link.send({type:'inspect'});return;}
+        if(r.type==='map'){
+          stop();
+          try{preview(r.board);}catch(e){note.textContent=e.message;}
+        }
+      },failed);
+    }catch(e){failed(e.message);}
+  });
+  let pending=[],version=0;
+  const add=act('确认追加','dr-add',()=>{
+    if(!pending.length||!valid())return;
+    game.send({op:'import_tokens',tokens:pending.map(([l,x,y,v])=>[l,x,y,v&&share.checked])});
+    pending=[];add.disabled=true;file.value='';note.textContent='已提交，等待确认。';
+  },'cp-main');
+  add.disabled=true;
+  file.onchange=async()=>{
+    const f=file.files[0],v=reset();
+    if(!f)return;
+    if(f.size>262144){note.textContent='请选择 256 KiB 以内的 settings.json。';return;}
+    try{
+      const raw=await f.text();
+      if(v!==version||!valid())return;
+      preview(JSON.parse(raw));
+    }catch(e){note.textContent=e instanceof SyntaxError?'JSON 格式错误。':e.message;}
+  };
+  box.append(node('summary','','导入 Dungeon Revealer 棋子'),group('cp-form',
+    caption('按网格定位到 A1–L9，保留当前地图和迷雾。默认仅 GM 可见。不读取图片或笔记。'),
+    field('选择 settings.json',file),caption('也可以连接同机服务。把 MAP_ID 换成该地图编号，口令只在本机工具配置。'),
+    field('配对工具端口',port),command,pull,note,row,add));
+  return box;
+}
 
 function chart(canvas, data, showGrid) {
   const c = plane(canvas);
@@ -352,7 +480,7 @@ class Expedition {
     const next=state.position;
     if (this.p && this.p.restores!==next.restores) {
       this.location={x:4,y:4}; this.selected=null; this.actor=state.me;
-      this.tool='move'; this.sheetId=state.me; this.privacy='all'; this.chat=''; this.dice='';
+      this.tool='move'; this.sheetId=state.me; this.privacy='all'; this.trialPrivate=true; this.chat=''; this.dice='';
       this.lastPanel=''; this.tab='log';
     }
     if (!next.crew.some(p=>p.id===this.actor)) this.actor=state.me;
@@ -553,7 +681,7 @@ class Expedition {
     }
     const p=this.p;
     const parts={
-      log:[p.crew.map(r=>r.id),p.rules.dice],
+      log:[p.crew.map(r=>r.id),p.rules.dice,p.rules.trial,p.ending],
       sheet:[p.crew.find(r=>r.id===this.sheetId),p.crew.map(r=>r.id),p.rules,p.ending],
       map:[p.pieces,p.ending,this.tool,this.selected],
       rules:[p.rules,p.ending,p.stage,this.actor],
@@ -561,6 +689,8 @@ class Expedition {
     };
     const key=JSON.stringify([this.tab,parts[this.tab]]);
     if(force||this.lastPanel!==key){
+      this.dmLink?.close();this.dmLink=null;
+      this.mapLink?.close();this.mapLink=null;
       const last=this.lastTab===this.tab&&!force?this.panel.scrollTop:0;
       this.lastPanel=key; this.lastTab=this.tab;
       this.panel.className='cp-panel cp-panel-'+this.tab;
@@ -619,7 +749,11 @@ class Expedition {
       b.title='填入 '+expression;
       quick.append(b);
     }
-    const controls=group('cp-rollbox',group('cp-row',section('骰盘与对白'),privacy),quick,tray,compose);
+    const active=this.p.rules.trial&&this.p.rules.trial!=='off';
+    const jump=(this.gm||active)&&!this.p.ending?act(active?(this.p.rules.trial==='1d20'?'d20 检定':'百分检定'):'d20 / 百分骰','trial-open',()=>{
+      this.sheetId=this.state.me;this.tabTo(active?'sheet':'rules');
+    }):section('骰盘与对白');
+    const controls=group('cp-rollbox',group('cp-row',jump,privacy),quick,tray,compose);
     this.panel.append(this.feed,controls);
   }
   updateFeed() {
@@ -643,7 +777,7 @@ class Expedition {
         if (r.target!==undefined) {
           detail.append(node('span',r.success?'cp-pass':'cp-fail',r.success?'通过':'未过'));
         }
-        const extra=r.bonus===undefined?'':' '+signed(r.bonus)+' ≥ '+r.target;
+        const extra=r.trial==='1d100'?' ≤ '+r.target:r.bonus===undefined?'':' '+signed(r.bonus)+' ≥ '+r.target;
         const words=group('cp-resultbody',body,caption(r.formula+extra));
         const faces=group('cp-faces');
         r.faces.forEach(n=>faces.append(node('b','',n)));
@@ -654,6 +788,36 @@ class Expedition {
     });
     feed.replaceChildren(...rows);
     feed.scrollTop=follow?feed.scrollHeight:lastScroll;
+  }
+  trialPanel(person,permitted) {
+    const r=this.p.rules,trial=r.trial;
+    if(!trial||trial==='off')return;
+    const under=trial==='1d100',key=under?'percent':'abilities';
+    const names=under?r.stats:['力量','敏捷','体质','智力','感知','魅力'];
+    const values=person[key];
+    const title=under?'百分骰 · 点数不高于目标':'d20 属性检定 · DC '+r.dc;
+    this.panel.append(section(title));
+    if(!permitted||this.p.ending){
+      this.panel.append(caption(names.map((n,i)=>n+' '+values[i]).join(' · ')));return;
+    }
+    const [holder,secret]=checkbox(this.gm?'私骰 · 仅主持人':'私骰 · 仅本人和主持人','trial-private',this.trialPrivate??true,v=>this.trialPrivate=v);
+    const boxes=values.map((v,i)=>number('trial-value-'+i,v,1,under?100:30));
+    const buttons=values.map((v,i)=>{
+      const label=names[i]+(under?' ≤ '+v:' '+signed(Math.floor((v-10)/2)));
+      return act(label,'trial-'+i,()=>{
+        this.send({op:'trial',id:person.id,stat:i,notation:trial,private:secret.checked});
+        this.tabTo('log');
+      });
+    });
+    const notice=caption('点击能力立即检定。');
+    boxes.forEach(b=>b.oninput=()=>{
+      const edited=boxes.some((n,j)=>n.valueAsNumber!==values[j]);
+      buttons.forEach(t=>t.disabled=edited);
+      notice.textContent=edited?'请先保存新数值。':'点击能力立即检定。';
+    });
+    this.panel.append(holder,group('cp-tools',...buttons),notice,
+      form('保存检定数值','trial-save',()=>this.send({op:'sheet',id:person.id,sheet:{[key]:boxes.map(b=>b.valueAsNumber)}}),
+        group('cp-triple',...boxes.map((b,i)=>field(names[i],b)))),section('通用角色资料'));
   }
   sheet() {
     const p=this.p;
@@ -666,6 +830,7 @@ class Expedition {
     });
     this.panel.append(field('选择角色',list));
     const permitted=person.id===this.state.me||this.gm;
+    this.trialPanel(person,permitted);
     const checks=group('cp-stats');
     p.rules.stats.forEach((key,i)=>{
       const b=act('', 'check-'+i,()=>this.send({op:'check',stat:i,id:person.id}));
@@ -720,6 +885,11 @@ class Expedition {
       active.append(tool);
     }
     this.panel.append(section('点选地图时'),active);
+    if(this.gm&&!p.ending){
+      this.panel.append(importTokens(this));
+      const last=p.history.at(-1);
+      if(last?.kind==='system'&&last.whisper&&last.text.startsWith('已追加 '))this.panel.append(block(last.text));
+    }
     if(this.tool==='paint') {
       const palette=group('cp-tools');
       for(const [symbol,label] of Object.entries(terrain)){
@@ -794,6 +964,35 @@ class Expedition {
       block(r.brief||'由主持人描述冒险目标。'),block(r.notes),
       caption('检定 '+r.dice+' + 能力，难度 '+r.difficulty+'。普通掷骰支持 2d6+1 等写法。'));
     if(!this.gm||p.ending)return;
+    this.panel.append(dmPanel(this));
+    const mode=choice('trial-mode',[['off','关闭附加检定'],['1d20','D&D 团 · d20 属性'],['1d100','COC 团 · 百分骰']],r.trial||'off');
+    const dc=number('trial-dc',r.dc??15,1,99);
+    const target=field('难度 DC',dc);
+    const sync=()=>{target.hidden=dc.disabled=mode.value!=='1d20';dc.required=!dc.disabled;};
+    mode.onchange=sync;sync();
+    this.panel.append(section('附加检定'),form('应用检定方式','trial-apply',()=>{
+      this.send({op:'rules',rules:{trial:mode.value,dc:dc.disabled?r.dc:dc.valueAsNumber}});
+    },group('cp-pair',field('检定方式',mode),target),
+      caption('在角色页编辑并掷骰。百分骰沿用下方三项能力名。不会自动推进剧情。')));
+    const box=node('details','cp-form');
+    const exportRows=()=>JSON.stringify({v:1,crew:this.p.crew.map(s=>[this.seatName(s.id),s.abilities,s.percent])});
+    const before=exportRows(),data=input('trial-json',before,1800,'textarea');
+    data.rows=5;
+    const notice=caption('按现有座次填写昵称、六项属性、三项目标。仅更新公开数值。');
+    notice.setAttribute('role','status');
+    const apply=act('应用全团数值','trial-import',()=>{
+      if(before!==exportRows()){notice.textContent='数值或座次已变更，请重开规则页。';return;}
+      try{
+        const {v,crew}=JSON.parse(data.value);
+        const ok=(a,n,m)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isInteger(x)&&x>=1&&x<=m);
+        if(v!==1||!Array.isArray(crew)||crew.length!==p.crew.length||!crew.every((r,i)=>
+          Array.isArray(r)&&r.length===3&&r[0]===this.seatName(p.crew[i].id)&&ok(r[1],6,30)&&ok(r[2],3,100)))throw Error();
+        this.send({op:'trial_group',v,crew});
+        notice.textContent='已提交，请查看团记。';
+      }catch{notice.textContent='请核对 JSON、座次及数值范围（1–30、1–100）。';}
+    });
+    box.append(node('summary','','全团检定数值 · JSON'),field('复制模板或粘贴 JSON',data),notice,apply);
+    this.panel.append(box);
     if(p.scene) {
       this.panel.append(section('主持人提示'),block(p.scene.hint),
         caption('主持人可根据演绎直接裁定当前幕。未通过将扣除 '+this.current.name+' 的一点体力并抬升潮位。'));
@@ -896,9 +1095,13 @@ class Expedition {
 }
 
 let instance;
+export function dispose(){
+  instance?.dmLink?.close();instance?.mapLink?.close();
+  instance=null;
+}
 export function render(root, state, send) {
   const key=[state.code,state.match,state.me,state.host].join('-');
-  if (!instance || key!==instance.identity) instance=new Expedition(state);
+  if (!instance || key!==instance.identity){dispose();instance=new Expedition(state);}
   root.classList.add('campaign');
   instance.sync(root,state,send);
 }

@@ -189,7 +189,10 @@ class Shogi:
         require(type(players) is list and len(players) == 2 and all(
             type(p) is dict and type(p.get("id")) is int and p["id"] == i
             for i, p in enumerate(players, 1)), "日本将棋需要两席")
-        require(type(host) is int and host in (1, 2) and options == {}, "使用标准九路棋盘")
+        require(type(host) is int and host in (1, 2) and (type(options) is dict and
+                set(options) <= {"arena","clock","practice"} and
+                type(options.get("arena",False)) is bool and type(options.get("practice",False)) is bool and
+                type(options.get("clock",15)) is int and options.get("clock",15) in (5,15)), "使用标准九路棋盘")
         self.rng = random.Random(seed)
         self.board = initial()
         self.held = [[0] * 8 for _ in range(2)]

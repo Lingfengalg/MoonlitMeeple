@@ -160,3 +160,96 @@ dialog::backdrop{background:#041013bf;backdrop-filter:blur(5px)}
 #low-data{color:var(--gold);border-bottom:1px dotted #d7b67c66;line-height:2;white-space:nowrap}
 #low-data[aria-pressed=true]{color:var(--jade)}
 @media(max-width:710px){.hall-foot{flex-wrap:wrap;justify-content:center;gap:6px 18px}.hall-foot>span:last-child{width:100%;text-align:center}}
+
+.desk-audio-slot {display:inline-flex;flex:none;white-space:nowrap;align-items:center;}
+.desk-audio-slot button {display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;font-size:13px;
+  padding:0 10px;min-height:38px;border:1px solid #9e6548;background:#fee6c5;color:#633f2b;border-radius:6px;}
+.desk-audio-slot button[aria-pressed=true] {background:#184937;color:#daffed;border-color:#3d8269;}
+.desk-audio-slot button::before {content:"";width:16px;height:16px;background:currentColor;--voice:url("./audio-volume-muted-symbolic.svg");
+  -webkit-mask:var(--voice) center/contain no-repeat;mask:var(--voice) center/contain no-repeat;}
+.desk-audio-slot button[aria-pressed=true]::before {--voice:url("./audio-volume-high-symbolic.svg");}
+@media(max-width:925px){.head-in{column-gap:8px}.desk-head{padding-inline:7px;gap:5px}.desk-head>div{gap:4px}#who{display:none}}
+@media(max-width:580px){.desk-head b{max-width:18vw;overflow:hidden;text-overflow:ellipsis;font-size:14px}.desk-head .lite,.desk-head .solid{padding-inline:5px}.desk-head [data-testid=rematch]{position:absolute;top:calc(100% + 5px);right:8px}.head-in{column-gap:6px}.brand img{width:29px;height:29px}.desk-audio-slot button {padding-inline:5px;gap:3px;font-size:12px;min-height:42px;}}
+
+
+.ai-bind,.ai-bar button{background:#193833;border:1px solid #aa996965;color:#e9d9b5;border-radius:6px;min-height:38px;padding:0 8px;font-size:13px}
+.ai-bar button{padding:0 2px;flex:auto;white-space:nowrap;font-size:12px}
+.ai-bar button:enabled:hover,.ai-bind:hover{border-color:#f9c479}
+.ai-bar button:nth-child(3):enabled,.ai-bar button.ai-bind,.ai-bind{color:#9af6d0}
+#mount .ai-panel{display:grid;grid-template-columns:1fr auto;gap:3px;padding:7px 10px;color:#ffdeaa;background:#142d29;border-left:3px solid #dfb675;font-size:14px}
+.ai-panel code{font-size:12px;color:#96dfbe;font-variant-numeric:tabular-nums}
+.ai-panel span{grid-column:1/-1;font-size:13px}
+.ai-flash{color:#ffb392}
+@media(prefers-reduced-motion:no-preference){
+  .ai-flash{animation:ai-flash .58s ease-out both}
+  @keyframes ai-flash{from{letter-spacing:2px;color:#fff6be;text-shadow:0 0 14px #efa042}to{letter-spacing:normal}}
+}
+#mount .ai-bar{gap:4px}
+.ai-wait{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:8px;flex-wrap:wrap}
+.ai-command{display:block;padding:12px;border:1px solid #92774869;white-space:pre-wrap;word-break:break-all;user-select:all;background:#172820;color:#f3deb3;font-size:13px}
+@media(max-height:555px){
+  #mount .ai-panel{font-size:13px;padding:3px 6px;gap:0}
+  #mount .ai-panel code,#mount .ai-panel span{font-size:11px}
+  #mount .ai-bar{gap:3px}
+  #mount .ai-bar button{min-height:32px}
+}
+
+
+/* Compact illustrated catalogue. The category and seat filters are independent. */
+#home-page .banner{min-height:0;margin-top:16px;border:0;border-radius:4px}
+#home-page .feature{margin-block:21px}
+#home-page .feature h1{font-size:clamp(30px,3.4vw,46px);margin:0 0 8px;letter-spacing:.04em}
+#home-page .feature p{margin:0 0 15px}
+#home-page .eyebrow,#shelf .card-tag{display:none}
+#home-page .bar{justify-content:flex-start;flex-wrap:wrap;gap:8px 16px;margin:20px 0 4px}
+#party-size{min-height:44px;padding-inline:10px;font-size:16px;background:var(--block);color:var(--light);border:1px solid var(--rule);border-radius:4px}
+#filter{margin-left:auto;flex-wrap:wrap}
+#filter button{min-height:44px;letter-spacing:0}
+#shelf{grid-template-columns:repeat(auto-fill,minmax(min(100%,335px),1fr));gap:0 28px}
+#shelf>.game-card{display:grid;grid-column:auto;grid-template-columns:minmax(86px,34%) minmax(0,1fr);grid-template-rows:auto auto;gap:5px 14px;align-content:center;min-height:106px;padding:14px 0;border:0;border-bottom:1px solid var(--rule);border-radius:0;box-shadow:none;background:none;transform:none}
+#shelf .game-card:enabled:hover,#shelf a.game-card:hover{background:#1b3334}
+#shelf .card-cover{grid-row:1/3;align-self:center;aspect-ratio:1.72;min-height:0;border:0;border-radius:3px}
+#shelf .card-name{align-self:end;padding:0;gap:3px 8px;flex-wrap:wrap}
+#shelf .card-name h3{font-size:19px;letter-spacing:0}
+#shelf .card-name small{font-size:13px;font-variant-numeric:tabular-nums}
+#shelf .game-card p{align-self:start;padding:0;font-size:14px;line-height:1.55}
+#sheet h2{margin-top:0;padding-right:36px;font-size:25px}
+#sheet .flag{min-height:44px}#sheet .flag input{width:18px;height:18px}
+#sheet .form-error:empty{margin-bottom:8px}
+@media(max-width:760px){
+ #home-page .feature{margin:16px 18px}#home-page .feature-act small{display:none}
+ #home-page .feature-act button,#join{min-height:44px}
+ #filter{justify-content:start;margin-left:0}#shelf .card-name h3{font-size:18px}
+}
+
+
+#mount .ai-panel.ai-end{background:linear-gradient(105deg,#673819,#221911);color:#ffe7b4;border-color:#ffce7a}
+#mount .ai-bar{display:flex;flex-wrap:wrap}
+.ai-trace{--ray:#fff4bb;--rim:#a2501f;position:absolute;inset:0;z-index:12;pointer-events:none;overflow:hidden;contain:paint}
+.ai-trace.take{--ray:#ffe2a2;--rim:#ab3315}
+.ai-trace.check{--ray:#f9ffee;--rim:#ce1d12}
+.ai-ray,.ai-land,.ai-seal{position:absolute;pointer-events:none}
+.ai-ray{height:3px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,var(--ray) 45%,#fff);box-shadow:0 1px 7px var(--rim)}
+.ai-land{width:12%;aspect-ratio:1;border:2px solid var(--ray);border-radius:50%;box-shadow:0 0 5px 1px var(--rim),inset 0 0 5px var(--rim)}
+.ai-seal{background:#752518ee;color:#ffefcb;font:bold 15px/1.2 var(--serif);padding:4px 8px;border:1px solid #efc67b;transform:translate(-50%,-50%) rotate(-4deg);letter-spacing:.08em}
+@media(prefers-reduced-motion:no-preference){
+ .ai-trace{animation:ai-fade .55s ease both}
+ .ai-ray{animation:ai-route .36s ease-out both}
+ .ai-land{animation:ai-impact .42s .09s ease-out both}
+ @keyframes ai-fade{70%{opacity:1}to{opacity:0}}
+ @keyframes ai-route{from{transform:rotate(var(--angle)) scaleX(.01);opacity:.2}66%{opacity:1}to{transform:rotate(var(--angle)) scaleX(1);opacity:.35}}
+ @keyframes ai-impact{from{transform:translate(-50%,-50%) scale(.35);opacity:.7}to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){.ai-trace{display:none}}
+/* Keep every board control reachable when the host finishes on a phone. */
+@media (max-width:580px){
+  body[data-game=taikyoku] #table[data-stage=over] .desk-head:has(#rematch:not([hidden])){
+    height:calc(var(--header) + 46px);padding-bottom:46px;
+  }
+  body[data-game=taikyoku] #table[data-stage=over] .desk-head #rematch{
+    top:auto;bottom:4px;left:8px;right:8px;min-height:40px;
+  }
+}
+@media (max-width:360px){
+  body[data-game=taikyoku] .desk-head #game-name{display:none}
+}

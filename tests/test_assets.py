@@ -53,14 +53,14 @@ class Assets(unittest.TestCase):
         self.assertEqual(HOST,"127.0.0.1")
         regular,light=Hub(),Hub(light=True)
         self.assertEqual((regular.max_clients,regular.max_rooms,regular.tables.max_rooms),(24,4,10))
-        self.assertEqual((light.max_clients,light.max_rooms,light.tables.max_rooms),(12,1,4))
+        self.assertEqual((light.max_clients,light.max_rooms,light.tables.max_rooms),(24,3,4))
         for instance,mode in [(light,"light"),(regular,"normal")]:
             fresh=self.request("/games.json",instance)
             warm=self.request("/games.json",instance,**{"If-None-Match":fresh.headers["ETag"]})
             self.assertEqual(warm.status_code,304)
             for r in fresh,warm:
                 self.assertEqual(r.headers["X-Moonlit-Mode"],mode)
-        light.clients.update(range(12))
+        light.clients.update(range(24))
         for endpoint in ("/ws","/tables"):
             self.assertEqual(self.request(endpoint,light,Origin="http://127.0.0.1:8765").status_code,503)
             self.assertEqual(self.request(endpoint,light,Origin="http://example.invalid").status_code,403)

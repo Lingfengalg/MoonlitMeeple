@@ -39,6 +39,7 @@ TYPES = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8",
          ".webp":"image/webp"}
 BOT_NAMES = ["青崖","长风","鸣沙","北辰","江舟","听雨","孤鸿","云岚"]
 MAX_ROOMS=4
+LIGHT_ROOMS=3
 RECONNECT=45
 LOG=logging.getLogger("jiangyue")
 
@@ -84,6 +85,7 @@ class Seat:
 class Table:
     def __init__(self,hub,code,size,pack,mode,free):
         self.free=free
+        self.practice=False
         self.hub,self.code,self.size,self.pack,self.mode=hub,code,size,pack,mode
         self.seats={}
         self.chat=RoomChat(code)
@@ -116,6 +118,7 @@ class Table:
     def view(self,seat):
         if self.engine and not self.failed:
             data=self.engine.snapshot(seat.id)
+            data["generation"]=self.generation
             for p in data["players"]:
                 member=self.seats[p["id"]]
                 p["online"]=member.ai or member.ws is not None
@@ -126,13 +129,15 @@ class Table:
                 waiting=self.engine.h.pending[seat.id]
                 req["id"]+=self.generation*1000000
                 req["windowId"]=waiting.windowId+self.generation*1000000
-                end=waiting.started+int((waiting.timeout or self.hub.timeout)*1000000)
+                budget=int((waiting.timeout or self.hub.timeout)*1000000)
+                req["durationMs"]=budget//1000
+                end=waiting.started+budget
                 req["remainingMs"]=max(0,(end-now_us())//1000)
         else:
             data=dict(stage="room",me=seat.id,players=[p.brief() for p in self.seats.values()],
                       request=None,hand=[],log=[])
         data.update(code=self.code,host=self.host,size=self.size,pack=self.pack,mode=self.mode,free=self.free,
-                    modes=MODES)
+                    modes=MODES,practice=self.practice)
         return data
 
     async def broadcast(self):
@@ -147,7 +152,7 @@ class Table:
         self.failed=False
         self.auto_steps=0
         self.engine=Engine([s.brief() for s in sorted(self.seats.values(),key=lambda p:p.id!=self.host)],pack=self.pack,mode=self.mode,
-                           seed=self.hub.seed,timeout=self.hub.timeout,free=self.free)
+                           seed=self.hub.seed,timeout=self.hub.timeout,free=self.free,practice=self.practice)
 
     def stop_timer(self):
         if self.tick:
@@ -231,6 +236,11 @@ class Table:
         async with self.lock:
             require(self.seats.get(seat.id) is seat and seat.ws is not None,"座位已变更")
             action=msg["type"]
+            if action=="discards":
+                require(set(msg)=={"type"} and self.engine is not None,"请先进入牌局")
+                await send(seat.ws,packet("discards",code=self.code,generation=self.generation,
+                                          **json.loads(self.engine.h.discards(seat.id))))
+                return
             if action=="leave":
                 ws=seat.ws
                 await self.remove(seat)
@@ -278,6 +288,7 @@ class Hub:
         self.clients=set()
         self.account_gate=None
         self.desktop_music=False
+        self.client_dir=None
         self.art=local_art.Library()
         self.voice=local_voice.Library()
         self.fonts=local_fonts.Library()
@@ -285,8 +296,10 @@ class Hub:
         self.art_scanning=False
         self.tables=Tables(send,packet,nickname,seed,pace,light=light)
         self.light=light
-        self.max_clients=12 if light else 24
-        self.max_rooms=1 if light else MAX_ROOMS
+        # Three full eight-seat tables fit without requiring AI stand-ins.
+        # Python and asset caches are shared. Each live game owns one Lua VM.
+        self.max_clients=24
+        self.max_rooms=LIGHT_ROOMS if light else MAX_ROOMS
         self.authorities={f"{HOST}:{port}",f"localhost:{port}"}
         self.origins=["http://"+host for host in self.authorities]
 
@@ -329,6 +342,13 @@ class Hub:
         if path.startswith(local_art.PREFIX):
             return self.art.response(path[len(local_art.PREFIX):],request,response)
         filename=path.split("?",1)[0]
+        if filename=="/table-foley.mp3":
+            path=BASE/"web"/"table-foley.mp3"
+            try:
+                if not path.is_file() or path.resolve()!=path or path.stat().st_size!=18240:return response(404)
+                status,body,extra=serve_asset(path,request.headers)
+            except OSError:return response(404)
+            return response(status,body,"audio/mpeg",extra)
         if filename=="/":filename="/portal.html"
         if filename=="/freekill":filename="/index.html"
         if not filename.startswith("/") or "/" in filename[1:] or "\\" in filename or ":" in filename:
@@ -367,17 +387,24 @@ class Hub:
         require(action in ("create","join"),"请先创建或加入房间")
         name=nickname(msg.get("name"))
         if action=="create":
-            require(len(self.rooms)<self.max_rooms,"本机房间已满，请先退出闲置牌局")
+            if len(self.rooms)>=self.max_rooms:
+                # Reap only seats whose normal reconnect grace has passed.
+                await self.expire_seats()
+            require(len(self.rooms)<self.max_rooms,
+                    f"新月杀已开满 {self.max_rooms} 桌。可凭六位房号加入已有牌桌，或稍后再试。")
             size,pack,mode=msg.get("size"),msg.get("pack","standard"),msg.get("mode","role")
             require(type(size) is int and 2<=size<=8,"人数应为 2 至 8 人")
             require(pack in LOBBY["packs"],"未知武将包")
             selected=next((m for m in MODES if m["key"]==mode),None)
             require(selected and selected["size"] in (0,size),"该模式人数不符")
+            practice=msg.get("practice",False)
+            require(type(practice) is bool,"未知人机难度")
             free=msg.get("free",False)
             require(type(free) is bool and (not free or mode=="role"),"仅身份局支持自由点将")
             code=str(secrets.randbelow(900000)+100000)
             while code in self.rooms:code=str(secrets.randbelow(900000)+100000)
             room=self.rooms[code]=Table(self,code,size,pack,mode,free)
+            room.practice=practice
         else:
             code=msg.get("code")
             require(type(code) is str and len(code)==6 and code.isascii() and code.isdecimal(),"请输入六位房号")
@@ -449,10 +476,14 @@ class Hub:
 
     async def cleanup(self):
         await self.tables.cleanup()
+        await self.expire_seats()
+
+    async def expire_seats(self):
         for seat in list(self.tokens.values()):
             if not seat.gone or time.monotonic()-seat.gone<RECONNECT:continue
             async with seat.room.lock:
-                if seat.gone and not seat.ws and self.tokens.get(seat.token) is seat:
+                if (seat.gone and time.monotonic()-seat.gone>=RECONNECT and not seat.ws
+                        and self.tokens.get(seat.token) is seat):
                     await seat.room.remove(seat)
 
     async def process_request(self,ws,request):
@@ -472,6 +503,10 @@ class Hub:
             return ws.respond(HTTPStatus.TOO_MANY_REQUESTS,"Check already in progress")
         self.art_scanning=True
         try:
+            if self.client_dir:
+                # The native client is mounted explicitly at process start. A
+                # browser cannot request a scan of the entire installation.
+                return ws.respond(409,"Restart the local preview to reload its native media")
             updated=await asyncio.to_thread(local_art.load,self.art.root)
             audio=await asyncio.to_thread(local_voice.load,self.voice.root)
             fonts=await asyncio.to_thread(local_fonts.load,self.fonts.root)
@@ -504,9 +539,16 @@ async def run(args):
     if getattr(args,"account_socket",None):
         if not getattr(args,"ssh_only",False):raise ValueError("Account checks require the Unix listener")
         hub.account_gate=AccountGate(args.account_socket,args.account_host,tunnel_until=args.tunnel_until)
-    hub.art=local_art.load(args.pack_dir or args.art_dir or local_art.DEFAULT)
-    hub.voice=local_voice.load(args.pack_dir or local_voice.DEFAULT)
-    hub.fonts=local_fonts.load(args.pack_dir or local_fonts.DEFAULT)
+    hub.client_dir=getattr(args,"client_dir",None)
+    if hub.client_dir:
+        if getattr(args,"ssh_only",False):
+            raise ValueError("原生客户端目录仅供本机预览")
+        from .native_client import read_client
+        hub.art,hub.voice,hub.fonts=read_client(hub.client_dir)
+    else:
+        hub.art=local_art.load(args.pack_dir or args.art_dir or local_art.DEFAULT)
+        hub.voice=local_voice.load(args.pack_dir or local_voice.DEFAULT)
+        hub.fonts=local_fonts.load(args.pack_dir or local_fonts.DEFAULT)
     if hub.fonts.selected:
         print("可选本机字体",len(hub.fonts.selected),"款",flush=True)
     if hub.voice.selected or hub.voice.ignored:
@@ -514,7 +556,7 @@ async def run(args):
     if hub.art.selected or hub.art.ignored:
         print("本机图像",len(hub.art.selected),"项，需核对",sum(hub.art.ignored.values()),"项",flush=True)
     ssh_only=getattr(args,"ssh_only",False)
-    hub.desktop_music=not ssh_only and not args.pack_dir and not args.art_dir
+    hub.desktop_music=not ssh_only and not args.pack_dir and not args.art_dir and not hub.client_dir
     marker=private_socket.stop_marker(BASE,args.port,ssh_only)
     last=marker.stat().st_mtime_ns if marker.is_file() else None
     async with private_socket.listening(hub,BASE,ssh_only) as socket_path:
@@ -536,10 +578,11 @@ def main():
                        help="仅替换本机图片目录，短音效仍取自默认目录")
     local.add_argument("--pack-dir",type=Path,
                        help="只读本机授权图片、语音和短音效，默认 .local/resource_pak")
+    local.add_argument("--client-dir",type=Path,help="只读本机已解压的新月杀客户端，不安装素材，重启后刷新")
     cli.add_argument("--seed",type=int,help="固定开局种子，仅限回归测试")
     cli.add_argument("--pace",type=float,default=1,help="展示等待时间倍率，0 到 2")
     cli.add_argument("--timeout",type=int,default=180,help="每次询问的秒数")
-    cli.add_argument("--light",action="store_true",help="小型主机，限制为 1 间新月杀、4 间普通桌游和 12 个连接")
+    cli.add_argument("--light",action="store_true",help="小型主机，限制为 3 间新月杀、4 间普通桌游和 24 个连接")
     cli.add_argument("--ssh-only",action="store_true",help="Linux 私有实例，仅创建进程专属 Unix 套接字，自动启用轻量模式")
     cli.add_argument("--account-socket",type=Path,help="配合 --ssh-only，复查已授权的会话")
     cli.add_argument("--account-host",help="账号入口的主机和端口，不含协议与路径")

@@ -101,7 +101,7 @@ def now_us():
     return time.time_ns() // 1000
 
 class Engine:
-    def __init__(self, players, *, pack="standard", mode="role", seed=None, timeout=180, free=False):
+    def __init__(self, players, *, pack="standard", mode="role", seed=None, timeout=180, free=False, practice=False):
         self.records=records=[]
         self.lua=lua=LuaRuntime(register_eval=False, register_builtins=False, attribute_filter=deny_attr,
                                 unpack_returned_tuples=True, max_memory=128*1024*1024)
@@ -109,7 +109,7 @@ class Engine:
         def record(level, msg):
             if len(records)<100:
                 records.append((level,msg[:2000]))
-        opts=dict(dependencies=dependencies,free=free,players=players,pack=pack,mode=mode,timeout=timeout,seed=seed,entropy=secrets.randbits(52))
+        opts=dict(dependencies=dependencies,free=free,practice=practice,players=players,pack=pack,mode=mode,timeout=timeout,seed=seed,entropy=secrets.randbits(52))
         self.h=lua.execute(ADAPTERS["host"], lua.table_from(scripts), now_us, record,
                            lua.table_from(opts, recursive=True), name="@server/host.lua",mode="t")
         for module in ("choices","view","widgets","dialogs","arrange","visibility"):

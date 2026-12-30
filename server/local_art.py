@@ -200,6 +200,9 @@ class Library:
             self._lobby = raw, gzip.compress(raw, compresslevel=4, mtime=0)
         return self._lobby
 
+    def read_picture(self, picture):
+        return read_local(self.root, picture.path)
+
     def response(self, resource, request, respond):
         # Host/Upgrade have already been checked by Hub. A web page on another
         # port, a cross-site image tag and untrusted Origins cannot read art.
@@ -218,7 +221,7 @@ class Library:
         if picture is None:
             return respond(404)
         try:
-            data = read_local(self.root, picture.path)
+            data = self.read_picture(picture)
         except (ValueError, OSError):
             return respond(404)
         if hashlib.sha256(data).hexdigest() != picture.digest:

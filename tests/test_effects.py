@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from engine_test import opened, click
 
 FIELDS = {"seq", "kind", "actor", "targets", "amount", "title", "nature", "card", "animation",
-          "hpChange", "recoverBy", "voiceNumber"}
+          "hpChange", "recoverBy", "voiceNumber", "opponentCard", "gear"}
 FACE = {"key", "name", "suit", "number", "type"}
 
 
@@ -44,6 +44,12 @@ class Effects(unittest.TestCase):
                                                  "negative","offensive","special","support","switch"})
             if "card" in c:
                 self.assertEqual(set(c["card"]), FACE)
+            if "opponentCard" in c:
+                self.assertEqual(c["kind"], "pindian")
+                self.assertEqual(set(c["opponentCard"]), FACE)
+                self.assertEqual(set(c["card"]), FACE)
+                self.assertIn(c["title"], ("赢", "未赢"))
+                self.assertEqual(len(c["targets"]), 1)
             if c["kind"] == "draw":
                 self.assertEqual(set(c), {"seq", "kind", "actor", "amount"})
         self.assertFalse(any("<" in line or ">" in line for line in s["log"]))
@@ -123,6 +129,118 @@ class Effects(unittest.TestCase):
                          ("response", 2, "jink"))
         self.assertEqual(response["seq"], used["seq"]+1)
         self.assertEqual(response, g.snapshot(2)["cues"][-1])
+
+    def test_table_faces_keep_public_actor_and_response(self):
+        g = opened(2)
+        for kind, value in (("card", 17), ("target", 2), ("ok", None), ("card", 148), ("ok", None)):
+            click(g, kind, value)
+        g.advance()
+        for pid in (1, 2):
+            self.assertEqual([(c["playedBy"], c["responded"]) for c in g.snapshot(pid)["table"][-2:]],
+                             [(1, False), (2, True)])
+
+    def test_point_fight_reveals_only_after_both_confirm(self):
+        # Include a strict win, a loss, and a tie. No client pip comparison.
+        cases = [("tenyear", "ty_ex__", 105, 111, "赢"),
+                 ("tenyear", "ty_ex__", 97, 111, "未赢"),
+                 ("mobile", "m_ex__", 11, 97, "未赢")]
+        for pack, prefix, first, second, verdict in cases:
+            with self.subTest(pack=pack, verdict=verdict):
+                g = opened(1234, prefix+"gaoshun", "liubei", pack)
+                actor = next(iter(g.h.pending.keys()))
+                other = 3 - actor
+                for name, value in (("skill", prefix+"xianzhen"), ("target", other), ("ok", None)):
+                    click(g, name, value)
+                g.advance()
+                before = {i:g.snapshot(i) for i in (1, 2)}
+                expected = []
+                for who, cid in ((actor, first), (other, second)):
+                    state = g.snapshot(who)
+                    req = state["request"]
+                    self.assertTrue(req["pindian"])
+                    self.assertFalse(req["cancel"] or req["ok"])
+                    self.assertFalse(g.act(who, req["id"], "cancel"))
+                    selected = next(c for c in state["hand"] if c["id"]==cid)
+                    expected.append({k:selected[k] for k in FACE})
+                    self.assertTrue(g.act(who, req["id"], "card", cid))
+                    chosen = g.snapshot(who)["request"]
+                    self.assertTrue(chosen["ok"] and chosen["pindian"])
+                    self.assertFalse(g.act(who, req["id"], "ok"))
+                    for pid in (1, 2):
+                        state = g.snapshot(pid)
+                        for key in ("table", "cues", "log"):
+                            self.assertEqual(before[pid][key], state[key])
+                        if pid != who:
+                            self.assertFalse(any(c["selected"] for c in state["hand"]))
+                    self.assertTrue(g.act(who, chosen["id"], "ok"))
+                    g.advance()
+                for pid in (1, 2):
+                    state = g.snapshot(pid)
+                    self.verify_view(state)
+                    events = [x for x in state["cues"] if x["kind"]=="pindian"]
+                    self.assertEqual(len(events), 1)
+                    event = events[0]
+                    self.assertEqual([event["card"],event["opponentCard"]], expected)
+                    self.assertEqual((event["actor"],event["targets"],event["title"]), (actor,[other],verdict))
+                    self.assertEqual(sum("拼点亮出" in l for l in state["log"]), 2)
+                    self.assertNotIn("pindian", state.get("request") or {})
+                self.assertFalse([e for e in g.records if e[0] in {"log","error","ui"}])
+
+    def test_four_players_keep_grace_slots_during_nullification(self):
+        from engine_test import new_game, state
+        g = new_game(15, 4)
+        for hero in ("liubei", "zhangfei", "guanyu", "machao"):
+            click(g, "pick", hero)
+            click(g, "ok")
+        click(g, "card", 84)
+        click(g, "ok")
+        picks, replies = [], 0
+        for _ in range(12):
+            s = state(g)
+            req = s["request"]
+            if req["command"] == "PlayCard":
+                break
+            for pid in range(1, 5):
+                rows = g.snapshot(pid)["offer"]
+                self.assertEqual(len(rows), 4)
+                self.assertEqual([r["takenBy"] for r in rows if "takenBy" in r], picks)
+                for row in rows:
+                    self.assertEqual(set(row["card"]), FACE)
+                    if pid != s["me"] or req["command"] != "AskForAG" or "takenBy" in row:
+                        self.assertNotIn("choiceKey", row)
+            if req["command"] == "AskForAG":
+                keys = [row["choiceKey"] for row in s["offer"] if "choiceKey" in row]
+                self.assertEqual(keys, [o["key"] for o in req["choices"]])
+                self.assertFalse(g.act(s["me"],req["id"],"choice","position_99"))
+                click(g, "choice", keys[0])
+                self.assertEqual(state(g)["offer"], s["offer"])
+                click(g, "ok")
+                picks.append(s["me"])
+            else:
+                self.assertEqual(req["command"], "AskForUseCard")
+                self.assertIn("无懈可击", req["prompt"])
+                self.assertFalse(g.act(s["me"],req["id"],"choice","position_1"))
+                click(g, "cancel")
+                replies += 1
+        self.assertEqual((len(picks),replies), (3,4))  # last remaining card goes directly to its recipient
+        for pid in range(1, 5):
+            self.assertNotIn("offer", g.snapshot(pid))
+
+    def test_private_offer_never_materializes_for_another_seat(self):
+        g = opened()
+        g.lua.execute("""
+          local H=...
+          H.notify(1,"FillAG",cbor.encode({{2,14}}))
+          H.notify(2,"TakeAG",cbor.encode({1,2}))
+          H.notify(1,"TakeAG",cbor.encode({1,159}))
+        """,g.h)
+        self.assertNotIn("offer",g.snapshot(2))
+        self.assertEqual(len(g.snapshot(1)["offer"]),2)
+        self.assertTrue(all(set(item)=={"card"} for item in g.snapshot(1)["offer"]))
+        g.lua.execute('local H=... H.notify(1,"CloseAG","")',g.h)
+        self.assertNotIn("offer",g.snapshot(1))
+        g.lua.execute('local H=... H.notify(1,"FillAG",cbor.encode({{2,2}}))',g.h)
+        self.assertNotIn("offer",g.snapshot(1))
 
     def test_private_delivery_and_card_redaction(self):
         g = opened()

@@ -9,6 +9,7 @@ export async function readMount(rescan=false,lobby=false) {
     mode:'same-origin',redirect:'error',cache:rescan?'no-store':'no-cache',
     headers:{'X-Moonlit-Art':'1',...(rescan?{'X-Moonlit-Rescan':'1'}:{})}
   });
+  if(response.status===409)throw Error('当前直接读取原生客户端，换包后请重启本机预览。');
   if(response.status===429)throw Error('正在核对本机目录，请稍后再试。');
   if(response.status===422)throw Error('目录无效或内容超出限制，保留原来的图像。');
   if(!response.ok)throw Error('未连接本机图像服务，可直接选择文件夹或 ZIP。');

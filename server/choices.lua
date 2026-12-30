@@ -92,6 +92,7 @@ local function prepare(req)
     req.reply=function(t) return t end
   elseif cmd=="AskForAG" then
     req.title=H.prompt(d[3],"选取一张牌")
+    if d[3]=="amazing_grace_skill" then req.title="五谷丰登 · 请选择一张牌" end
     req.cancel=d[2]
     for _,id in ipairs(d[1]) do cardOption(req,id,false) end
   elseif cmd=="AskForCardChosen" then
@@ -205,6 +206,11 @@ local function requestView(req)
     elseif cmd=="AskForUseActiveSkill" then prompt="发动「"..H.label(d[1]).."」" source=source or d[2]
     else prompt="请打出或使用「"..H.label(d[1]).."」" source=source or d[3] end
     out.prompt=H.prompt(source,prompt)
+    -- Only the native simultaneous point-fight picker gets the concealed tray.
+    if cmd=="AskForUseActiveSkill" and d[1]=="choose_cards_skill" and
+        type(d[2])=="string" and d[2]:match("^#askForPindian:") then
+      out.pindian=true
+    end
     out.ok=not not item(req,"Button","OK").enabled and H.widgetCanSubmit(req)
     out.cancel=not not item(req,"Button","Cancel").enabled
     if cmd=="PlayCard" then out.cancel=not not (h.skill_name or h.selected_card) end
