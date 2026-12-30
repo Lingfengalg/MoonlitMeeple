@@ -213,6 +213,11 @@ dialog::backdrop{background:#041013bf;backdrop-filter:blur(5px)}
 #shelf .card-name h3{font-size:19px;letter-spacing:0}
 #shelf .card-name small{font-size:13px;font-variant-numeric:tabular-nums}
 #shelf .game-card p{align-self:start;padding:0;font-size:14px;line-height:1.55}
+#shelf .ty-pair{display:flex;align-self:start;flex-wrap:wrap;gap:6px}
+#shelf .ty-pair button{min-height:44px;flex:1;min-width:5.3em;max-width:9em;padding:4px;border-radius:5px;font-size:14px;font-weight:600;border:1px solid #87b7a966}
+#shelf .ty-pair .ty-solo{background:#edcb8e;color:#1d2a27;border-color:#edcb8e}
+#shelf .ty-friends{background:#1a3434;color:#d9ede0}
+#shelf .ty-pair button:hover{filter:brightness(1.15)}
 #sheet h2{margin-top:0;padding-right:36px;font-size:25px}
 #sheet .flag{min-height:44px}#sheet .flag input{width:18px;height:18px}
 #sheet .form-error:empty{margin-bottom:8px}

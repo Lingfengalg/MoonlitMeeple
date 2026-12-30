@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // 大局将棋牌桌：只负责把服务端局面画出来并提交服务端给出的走法令牌（token）。
-// 不含任何走法规则、搜索引擎或人机陪练。
+// 电脑选招和规则判定都在服务器完成。
 import {CATALOG} from './taikyoku-names.js';
 const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 const CELLS = 1296;
@@ -286,11 +286,12 @@ export function render(root, state, send) {
   };
   grid.onmouseleave=hideTip;
 
+  const thinking = !p.over && !own && state.players.some(x => x.id === p.turn && x.bot);
   const status = el('section', 'status');
   const summary = el('div', 'summary');
   const headline = el('strong', 'headline',
     p.over ? (p.winner ? (p.winner === me ? '你获胜了' : nameOf(p.winner) + ' 获胜') : '和棋')
-      : own ? '轮到你了' : '等待' + (SIDE[p.turn] || ''));
+      : own ? '轮到你了' : thinking ? '电脑思考中…' : '等待' + (SIDE[p.turn] || ''));
   headline.dataset.testid = p.over ? 'ty-result' : 'ty-turn';
   summary.append(el('span', 'number', '第 ' + p.ply + ' 手'), headline);
   const detail = el('span', 'detail');
@@ -450,10 +451,14 @@ export function render(root, state, send) {
       const count = possible ? possible.size : 0;
       const risk=possible&&Array.from(possible.values()).some(group=>group.some(m=>m.friends.length));
       detail.textContent=info[0]+' · '+coord(selected)+' · '+count+' 个落点'+(risk?'。橙色将损失己棋，请核对。':'');
+    } else if (own && lastMove && state.options?.solo) {
+      const what=pieceInfo(board[lastMove.to])[0];
+      const where=lastMove.kind==='igui'?'居食 '+coord(lastMove.mid):'至'+coord(lastMove.to);
+      detail.textContent='电脑：'+what+' '+where+' · 点「上手」定位';
     } else if (own) {
       detail.textContent = '选己方棋子，再点亮起的格子。橙色会损失己棋。';
     } else {
-      detail.textContent = '等待 ' + nameOf(p.turn) + ' 走棋';
+      detail.textContent = thinking ? nameOf(p.turn) + ' 正在选招' : '等待 ' + nameOf(p.turn) + ' 走棋';
     }
   }
   refresh();

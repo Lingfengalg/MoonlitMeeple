@@ -142,6 +142,59 @@ async def play(port):
 
 
 class TablePlay(unittest.IsolatedAsyncioTestCase):
+    async def test_private_solo_both_sides_reconnect_and_rematch(self):
+        with socket.socket() as s:
+            s.bind(('127.0.0.1',0))
+            port=s.getsockname()[1]
+        hub=app.Hub(port,seed=7,pace=.2,light=True)
+        async with hub.listener(), AsyncExitStack() as stack:
+            async def client():
+                ws=await stack.enter_async_context(connect(
+                    f'ws://127.0.0.1:{port}/tables',origin=f'http://127.0.0.1:{port}',
+                    subprotocols=[app.WIRE],proxy=None))
+                await read(ws,'state')
+                return ws
+            async def state(ws):
+                return (await read(ws,'state'))['state']
+            a,b=await client(),await client()
+            create=dict(game='taikyoku',size=2,name='山岚')
+            await send(a,'create',**create,options={'solo':True,'level':'other'})
+            await read(a,'error')
+            self.assertFalse(hub.tables.rooms)
+            for side in (1,2):
+                await send(a,'create',**create,options={'solo':True,'side':side,'level':'normal'},listed=True)
+                token=(await read(a,'session'))['token']
+                st=await state(a)
+                self.assertEqual((st['stage'],st['me'],st['host'],st['listed']),('play',side,side,False))
+                self.assertTrue(st['players'][2-side]['bot'])
+                self.assertFalse(hub.tables.directory())
+                await send(b,'join',name='旁人',code=st['code'])
+                await read(b,'error')
+                if side==2:
+                    self.assertFalse(st['position']['legal'])
+                    st=await state(a)
+                self.assertEqual(st['position']['turn'],side)
+                await send(a,'act',revision=st['revision'],action={'op':'move','m':st['position']['legal'][0]})
+                moved=await state(a)
+                self.assertFalse(moved['position']['legal'])
+                await a.close()
+                a=await client()
+                await send(a,'resume',token=token)
+                st=await state(a)
+                if st['position']['turn']!=side:
+                    st=await state(a)
+                self.assertEqual((st['me'],st['position']['ply']),(side,side+1))
+                await send(a,'act',revision=st['revision'],action={'op':'resign'})
+                st=await state(a)
+                self.assertEqual(st['position']['winner'],3-side)
+                await send(a,'rematch',revision=st['revision'])
+                st=await state(a)
+                self.assertEqual((st['me'],st['host'],st['match'],st['position']['ply']),(side,side,2,0))
+                await send(a,'leave')
+                self.assertEqual((await state(a))['stage'],'hall')
+                self.assertFalse(hub.tables.rooms)
+                self.assertFalse(hub.tables.keys)
+
     async def test_complete_rooms(self):
         with socket.socket() as s:
             s.bind(('127.0.0.1',0))

@@ -265,7 +265,7 @@ def check_archive(path):
             "tests/taikyoku.mjs","tests/taikyoku-flow.mjs","tests/test_taikyoku.py","tests/test_taikyoku_room.py",
             "tests/test_dungeon.py","tests/test_native_duel.py","tests/connector-flow.mjs","tests/sound-policy.mjs",
             "tests/decision.mjs","tests/test_table_feedback.py","tests/test_three_tables.py","tests/entry-flow.mjs",
-            "tests/test_arena.py","tests/test_local_agent.py","server/taikyoku.py","server/taikyoku_pieces.json",
+            "tests/test_arena.py","tests/test_local_agent.py","server/taikyoku.py","server/taikyoku_ai.py","server/taikyoku_pieces.json",
             "server/taikyoku_moves.json","server/taikyoku_setup.json","web/taikyoku.css","web/taikyoku.js","web/taikyoku-names.js"})
         private = {n for n in must_have if n.startswith(("evidence/","proof/"))}
         private.update({"proof/adapters-test.json","proof/light-test.json","proof/boards-test.json",

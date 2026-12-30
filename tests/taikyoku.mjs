@@ -2,6 +2,7 @@
 // 由大厅进入，两端分别操作。校验认输、吃光王族、重复局面和离桌。
 import assert from 'node:assert/strict';
 import {tabletop} from './tablekit.mjs';
+import {until} from './local.mjs';
 
 await tabletop('taikyoku', async ({a, b, join, sync, act, captures, check, leave, report}) => {
   report.winners = [];
@@ -147,4 +148,59 @@ await tabletop('taikyoku', async ({a, b, join, sync, act, captures, check, leave
   const cycle=['oana','bpcp','naoa','cpbp'];
   await sequence([...cycle,...cycle],'repetition',0);
   await leave();
+
+  // Two separate private games: desktop takes sente, touchscreen takes gote.
+  for (const c of [a,b]) {
+    await c.ui('open-taikyoku-ai').scrollIntoViewIfNeeded();
+    assert(await c.ui('open-taikyoku').isVisible());
+  }
+  await captures('modes');
+  for (const c of [a,b]) {
+    await c.tap('open-taikyoku-ai');
+    assert(!await c.ui('listed').isVisible());
+    await c.ui('ty-side').selectOption(c.mobile?'2':'1');
+    await c.ui('ty-level').selectOption(c.mobile?'hard':'normal');
+    assert.equal(await c.ui('submit').innerText(),'开始人机对战');
+  }
+  await captures('solo-settings');
+  for (const c of [a,b]) {
+    const side=c.mobile?2:1;
+    await c.tap('submit');
+    await until(()=>c.state?.stage==='play'&&c.state.position.turn===side,'solo start');
+    assert.equal(c.state.host,side);
+    assert.equal(c.state.me,side);
+    assert.equal(c.state.position.ply,side-1);
+    assert.equal(c.state.players[2-side].bot,true);
+    assert.equal(c.state.listed,false);
+    assert.equal(c.state.options.level,c.mobile?'hard':'normal');
+    assert(!await c.ui('room-code').isVisible());
+    assert(!await c.ui('chat-open').isVisible());
+    const token=c.state.position.legal.find(t=>t.length===4);
+    assert(token);
+    await c.tap('ty-cell-'+parseInt(token.slice(0,2),36));
+    await c.tap('ty-cell-'+parseInt(token.slice(2,4),36));
+    if(await c.ui('ty-choice').isVisible())await c.tap('ty-option-0');
+    await until(()=>c.state.position.ply===side+1,'computer reply');
+    await c.page.locator('.taikyoku[data-revision="'+c.state.revision+'"]').waitFor();
+    assert.equal(c.state.position.turn,side);
+    assert.equal(await c.ui('ty-turn').innerText(),'轮到你了');
+    assert.match(await c.ui('ty-detail').innerText(),/电脑：.*上手/);
+    await c.tap('ty-last');
+    await c.tap('ty-home');
+    report.moves+=2;
+  }
+  assert.notEqual(a.state.code,b.state.code);
+  check('Dedicated private games start without a lobby, computer plays both sides');
+  await captures('solo');
+  for(const c of [a,b]){
+    await c.tap('ty-resign');await c.tap('ty-resign-yes');
+    await c.tap('rematch');
+    await until(()=>c.state.match===2&&c.state.position.turn===c.state.me,'solo rematch');
+    assert.equal(c.state.position.ply,c.state.me-1);
+    assert.equal(c.state.options.level,c.mobile?'hard':'normal');
+    await c.tap('ty-resign');await c.tap('ty-resign-yes');
+    await c.ui('ty-result').waitFor();
+  }
+  await leave();
+  check('Solo rematch keeps side and level, including a new computer opening');
 });

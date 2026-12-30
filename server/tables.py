@@ -66,6 +66,10 @@ class Table:
         self.foyer = foyer
         self.game, self.spec, self.code = game, GAMES[game], code
         self.size, self.options, self.listed = size, options, listed
+        self.solo = game == "taikyoku" and options.get("solo") is True
+        self.requires_pair = not self.spec.bot or (game == "taikyoku" and not self.solo)
+        if self.solo:
+            self.listed = False
         self.players = {}
         self.chat = RoomChat(code)
         self.arena = Arena(options.get("clock",15)) if options.get('arena') is True else None
@@ -81,6 +85,8 @@ class Table:
         return [p.public() for p in sorted(self.players.values(),key=lambda p:p.id)]
 
     def open(self):
+        if self.solo:
+            return not self.closed and not self.players
         return not self.closed and (not self.engine or (self.game == "campaign" and not self.engine.over)) and len(self.players)<self.size
 
     def view(self, seat):
@@ -100,6 +106,8 @@ class Table:
         if self.engine:
             self.engine.add_player(seat.public())
         self.players[pid] = seat
+        if self.solo:
+            self.start()
         self.chat.admit(seat)
         self.foyer.claim(ws, seat)
         await self.foyer.send(ws, "session", token=seat.key)
@@ -112,13 +120,18 @@ class Table:
         people = sorted(self.people(), key=lambda p:p.id if self.arena else (p.id != self.host, p.id))
         need(people and all(p.ws is not None for p in people), "仍有成员离线，稍后再试")
         participants = list(people)
-        if self.game != "campaign" and not self.spec.bot:
+        first_host = self.host if self.arena else 1
+        if self.solo:
+            need(len(people) == 1, "人机对战只接受一位玩家")
+            first_host = self.options["side"]
+            level = {"easy":"入门", "normal":"标准", "hard":"进阶"}[self.options["level"]]
+            participants.insert(2-first_host, Member(3-first_host, "电脑 · "+level, self, None, "", True))
+        elif self.game != "campaign" and self.requires_pair:
             need(len(people)==self.size, "这款游戏需要所有玩家入座后才能开局，不补陪练")
         elif self.game != "campaign":
             for i in range(len(people)+1, self.size+1):
                 participants.append(Member(i, "陪练 · "+str(i), self, None, "", True))
         roster = [dict(p.public(), id=i) for i,p in enumerate(participants,1)]
-        first_host = self.host if self.arena else 1
         engine = self.spec.engine(roster,first_host,dict(self.options),seed=self.foyer.seed)
         self.engine, self.match = engine, self.match+1
         self.players, self.host = {},first_host
@@ -138,7 +151,7 @@ class Table:
             return
         if self.arena:
             return self.arena.arm(self)
-        if not self.spec.bot:
+        if self.requires_pair:
             return
         seat = self.players[self.engine.turn]
         if not seat.bot:
@@ -155,7 +168,10 @@ class Table:
             try:
                 engine = self.engine
                 if self.players[engine.turn].bot:
-                    if self.game in ARENA_WIRE and self.options.get('practice'):
+                    if self.solo:
+                        # Keep the room lock, but let chat and other tables run during search.
+                        action = await asyncio.to_thread(engine.bot_action)
+                    elif self.game in ARENA_WIRE and self.options.get('practice'):
                         moves = engine.view(engine.turn)['legal']
                         action = {"op":"move", ARENA_WIRE[self.game]:secrets.choice(moves)}
                     else:
@@ -213,7 +229,7 @@ class Table:
             self.host = next((p.id for p in self.people() if p.ws), self.people()[0].id)
         if not self.engine:
             self.players.pop(seat.id)
-        elif self.game != "campaign" and not self.spec.bot:
+        elif self.game != "campaign" and self.requires_pair:
             # Explicit leave (or expiration), never an ordinary reconnect.
             # Preserve the remaining player's identity and host transfer.
             playing = not self.engine.over

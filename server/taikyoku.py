@@ -2,7 +2,7 @@
 """大局将棋（Taikyoku shogi）：36×36 棋盘，双方各 402 枚棋子。
 
 服务端保存唯一权威局面，浏览器只提交服务端给出的走法令牌（token）。
-本模块只实现规则判定与局面推进，不包含任何搜索引擎、陪练或人机对战逻辑。
+人机对手与玩家共用走法和结算逻辑；选招见 taikyoku_ai.py。
 棋子走法数据与初始布局说明见 docs/taikyoku.md。
 """
 # Integrated 2026-12-29. See docs/taikyoku.md for origin and rule references.
@@ -11,6 +11,7 @@ from __future__ import annotations
 from array import array
 import hashlib
 import json
+import random
 from pathlib import Path
 
 N = 36
@@ -390,14 +391,50 @@ def _require(condition, message="这一步不符合大局将棋规则"):
         raise ValueError(message)
 
 
+def captures(board, move):
+    """Occupied squares removed by a legal move, including friendly fire."""
+    frm, to, _, kind, mid = move
+    if kind == KIND_IGUI:
+        return (mid,)
+    if kind == KIND_AREA:
+        return (mid, to) if board[to] else (mid,)
+    if kind == KIND_RANGE:
+        fr, fc = divmod(frm, N)
+        tr, tc = divmod(to, N)
+        step = ((tr > fr) - (tr < fr)) * N + (tc > fc) - (tc < fc)
+        return tuple(i for i in range(frm + step, to + step, step) if board[i])
+    return (to,) if board[to] else ()
+
+
+def play_move(board, move):
+    """Apply a generated move to the live board or an independent search board."""
+    frm, to, promo, _, _ = move
+    code = board[frm]
+    taken = captures(board, move)
+    for i in taken:
+        board[i] = 0
+    board[frm] = 0
+    if promo:
+        promoted = FORMS[abs(code)].promo
+        code = promoted if code > 0 else -promoted
+    board[to] = code  # 居食的终点就是起点
+    return bool(taken or promo)
+
+
 class Taikyoku:
-    """两席对弈的大局将棋，不提供陪练或人机对战。"""
+    """两席对弈；真人桌与人机桌使用完全相同的规则。"""
 
     def __init__(self, players, host, options, seed=None):
         _require(type(players) is list and len(players) == 2 and all(
             type(p) is dict and type(p.get("id")) is int and p["id"] == i
             for i, p in enumerate(players, 1)), "大局将棋需要两个座位")
-        _require(type(host) is int and host in (1, 2) and options == {}, "使用标准规则设置")
+        _require(type(host) is int and host in (1, 2) and type(options) is dict
+                 and not set(options) - {"solo", "level", "side"}
+                 and type(options.get("solo", False)) is bool
+                 and type(options.get("side", 1)) is int and options.get("side", 1) in (1, 2)
+                 and options.get("level", "normal") in ("easy", "normal", "hard"), "对弈设置无效")
+        self.level = options.get("level", "normal")
+        self.rng = random.Random(seed)
         self.board = list(INITIAL_BOARD)
         self.ply = 0
         self.noProgress = 0
@@ -451,47 +488,7 @@ class Taikyoku:
         return str(self.ply + 1) + " " + ("▲" if mover == 1 else "△") + " " + text + "  " + token
 
     def _apply(self, move):
-        frm, to, promo, kind, mid = move
-        board = self.board
-        code = board[frm]
-        form = FORMS[code if code > 0 else -code]
-        positive = code > 0
-        progress = False
-        if kind == KIND_IGUI:
-            board[mid] = 0
-            progress = True
-            if promo:
-                board[frm] = form.promo if positive else -form.promo
-                progress = True
-        else:
-            if kind == KIND_RANGE:
-                fr, fc = divmod(frm, N)
-                tr, tc = divmod(to, N)
-                sr = (tr > fr) - (tr < fr)
-                sc = (tc > fc) - (tc < fc)
-                r, c = fr + sr, fc + sc
-                while r != tr or c != tc:
-                    idx = r * N + c
-                    if board[idx] != 0:
-                        board[idx] = 0
-                        progress = True
-                    r += sr
-                    c += sc
-                if board[to] != 0:
-                    board[to] = 0
-                    progress = True
-            else:
-                if kind == KIND_AREA and mid is not None:
-                    board[mid] = 0
-                    progress = True
-                if board[to] != 0:
-                    board[to] = 0
-                    progress = True
-            board[frm] = 0
-            new_id = form.promo if promo else form.id
-            board[to] = new_id if positive else -new_id
-            if promo:
-                progress = True
+        progress = play_move(self.board, move)
         self.noProgress = 0 if progress else self.noProgress + 1
         self.ply += 1
 
@@ -554,4 +551,6 @@ class Taikyoku:
         )
 
     def bot_action(self):
-        raise ValueError("大局将棋不提供陪练或人机对战")
+        _require(not self.over and self.choices, "本局已经结束")
+        from .taikyoku_ai import choose
+        return {"op": "move", "m": choose(self)}

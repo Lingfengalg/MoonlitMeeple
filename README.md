@@ -1,8 +1,10 @@
 # MoonlitMeeple · 江月桌游会馆
 
-**friends.3-rc.1 · 大局将棋联机版**　[双机 AI 赛 · 规则、接口与提示词](docs/strategy-arena.md) · [跑团、百分骰与 AI 主持助理](docs/campaign.md) · [交互与素材记录](docs/experience-review.md) · [版本说明](CHANGELOG.md)
+**friends.3-rc.2 · 大局将棋人机与联机版**　[双机 AI 赛 · 规则、接口与提示词](docs/strategy-arena.md) · [跑团、百分骰与 AI 主持助理](docs/campaign.md) · [交互与素材记录](docs/experience-review.md) · [版本说明](CHANGELOG.md)
 
-在一台电脑上开桌，用浏览器打牌、下棋，或主持一场有迷雾地图的冒险。支持陪练的桌子会自动补上空位，对手看不到你的暗牌。本版有 **21 个入口**，包括 15 款 BGG 榜内传统桌游、尼姆、[大局将棋](docs/taikyoku.md)、两款原创桌游、一个跑团工作台和新月杀。大局将棋是朋友贡献的双人桌，需要两位玩家入座。桌面与手机浏览器的视觉和触控验收仍待完成。
+在一台电脑上开桌，用浏览器打牌、下棋，或主持一场有迷雾地图的冒险。本版有 **21 个入口**，包括 15 款 BGG 榜内传统桌游、尼姆、[大局将棋](docs/taikyoku.md)、两款原创桌游、一个跑团工作台和新月杀。
+
+**一个人下大局将棋：** 大厅 → 对弈 → 大局将棋 → 人机对战，选棋力和先后手即可开局。约朋友请选旁边的「双人联机」，不会自动补电脑。
 
 **[邀请制会馆与房间聊天](docs/invited-hosting.md) · [按需加载与缓存](docs/media-cache.md) · [私有实例试运行](docs/private-trial.md)**
 

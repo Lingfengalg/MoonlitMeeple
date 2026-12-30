@@ -37,7 +37,7 @@ for(let n=2;n<=8;n++){
   const fk=pool.shelf.children.find(s=>s.dataset.game==='freekill');
   assert.equal(fk.href,'/freekill#seats-'+n);
 }
-assert.deepEqual(counts,[15,6,11,4,4,2,2]);
+assert.deepEqual(counts,[16,6,11,4,4,2,2]); // Taikyoku is also a two-seat table.
 h.party.value='4';h.openForm('harbor');assert.equal(get('size').value,'4');
 h.openForm();let code=get('code');code.value='１２３-４５６';code.oninput();get('name').value=' 阿月 ';
 submit();assert.equal(urls.pop(),'/freekill#join');assert.equal(messages.length,0);

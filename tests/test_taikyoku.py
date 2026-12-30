@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""离线验收：大局将棋规则、边界、视图大小与不提供陪练的约定。"""
+"""离线验收：大局将棋规则、边界、视图大小与人机走法。"""
 import json
 from pathlib import Path
 import sys
@@ -298,10 +298,11 @@ class TaikyokuTests(unittest.TestCase):
         self.assertTrue(g.over)
         self.assertEqual((g.reason,g.winner,g.ply),("repetition",0,8))
 
-    def test_no_trainer_and_detached_view(self):
+    def test_bot_does_not_modify_position_and_detached_view(self):
         g = Taikyoku(SEATS, 1, {})
-        with self.assertRaises(ValueError):
-            g.bot_action()
+        before = g.view(1)
+        self.assertIn(g.bot_action()["m"], g.choices)
+        self.assertEqual(g.view(1), before)
         token = full_token(g, 900, 864)
         g.act(1, {"op": "move", "m": token})
         a = g.view(2)
@@ -312,6 +313,44 @@ class TaikyokuTests(unittest.TestCase):
         self.assertEqual(g.view(2)["board"][0], original)
         self.assertEqual(len(g.view(2)["legal"]), len(g.choices))
         self.assertEqual(len(g.view(2)["history"]), 1)
+
+
+class Trainer(unittest.TestCase):
+    def test_levels_choose_legal_openings_without_friendly_losses(self):
+        for level in ("easy","normal","hard"):
+            g = Taikyoku(SEATS, 1, {"level":level}, seed=13)
+            for pid in (1,2):
+                action=g.bot_action()
+                self.assertIn(action["m"],g.choices)
+                g.act(pid,action)
+                self.assertEqual(g.view(pid)["counts"][pid-1]["pieces"],402)
+
+    def test_take_last_royal_and_stop(self):
+        for seat in (1,2):
+            g=empty_game([(31,20,"K",seat),(21,20,"R",seat),(20,20,"K",3-seat)],turn=seat)
+            g.act(seat,g.bot_action())
+            self.assertEqual((g.winner,g.reason),(seat,"royal"))
+            with self.assertRaises(ValueError):
+                g.bot_action()
+
+    def test_rescue_last_royal_before_taking_material(self):
+        g=empty_game([(30,9,"K",1),(23,9,"R",2),(31,19,"R",1),
+                      (30,19,"P",2),(0,0,"K",2)])
+        g.act(1,g.bot_action())
+        self.assertFalse(g.over)
+        g.act(2,g.bot_action())
+        self.assertNotEqual(g.winner,2)
+
+    def test_two_step_capture_and_sweep_cost(self):
+        g=empty_game([(32,26,"K",1),(0,0,"K",2),(20,20,"LN",1),
+                      (19,20,"R",2),(18,20,"R",2)])
+        g.act(1,g.bot_action())
+        self.assertEqual(g.view(1)["counts"][1]["pieces"],1)
+        g=empty_game([(32,26,"K",1),(0,0,"K",2),(20,20,"BG",1),
+                      (19,19,"R",1),(18,18,"P",2),(19,21,"P",2)])
+        g.act(1,g.bot_action())
+        self.assertEqual(g.view(1)["counts"][0]["pieces"],3)
+        self.assertEqual(g.view(1)["counts"][1]["pieces"],2)
 
 
 if __name__ == "__main__":
